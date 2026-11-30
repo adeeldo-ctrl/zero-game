@@ -1231,12 +1231,12 @@ try {
     if (enemies.some((enemy) => {
       const visual = enemy.getData("visual");
       const sprite = visual?.getData("authoredSprite");
-      const hasSuppliedPoseArt = sprite?.getData("poseSheetSprite") === true &&
-        typeof sprite.texture?.key === "string" && sprite.texture.key.startsWith("enemy-pose-");
-      return !visual?.visible || !sprite?.active || !hasSuppliedPoseArt ||
+      const hasOriginalPngRig = sprite?.getData("rigbySkeleton") === true &&
+        !!sprite.skeleton && (sprite.skeleton.bones?.length || 0) > 1;
+      return !visual?.visible || !sprite?.active || !hasOriginalPngRig ||
         visual.getData("approvedArtSprite") !== sprite || !sprite.visible;
     })) {
-      throw new Error("A live stage enemy is missing its visible supplied pose artwork");
+      throw new Error("A live stage enemy is missing its visible articulated original PNG rig");
     }
     enemies.forEach((enemy, index) => enemy.setData("smokeCheckId", index));
     return {
@@ -1350,7 +1350,7 @@ try {
   if (runtimeErrors.length) {
     throw new Error(`Browser runtime errors:\n${runtimeErrors.join("\n")}`);
   }
-  console.log("Browser smoke test passed: token start/continue, hero locomotion, live enemy/boss rigs across all stages, campaign progression, mobile controls, and no uncaught runtime errors.");
+  console.log("Browser smoke test passed: token start/continue, preserved hero locomotion, live enemy/boss PNG skeletal animations across all stages, campaign progression, mobile controls, and no uncaught runtime errors.");
 } finally {
   if (browser) await browser.close();
   if (server.exitCode === null) {
