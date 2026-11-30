@@ -3,6 +3,8 @@ name: ZERO GAME Continuous Checks
 on:
   # Run the consolidated verification for proposed game changes before merge.
   pull_request:
+    branches:
+      - main
     paths:
       - ".github/workflows/zero-game-ci.yml"
       - ".github/workflows/zero-game-android.yml"
@@ -46,6 +48,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
         uses: actions/setup-node@v4
         with:
           node-version: 22
