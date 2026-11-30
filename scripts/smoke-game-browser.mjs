@@ -1032,17 +1032,25 @@ try {
         configuredEnemyCount: scene.stageConfig.enemyCount,
         enemies: scene.enemies.getChildren().filter((enemy) =>
           enemy.active && !enemy.getData("isBoss") && !enemy.getData("isTimeHunter")
-        ).map((enemy) => ({
-          type: enemy.getData("aiType"),
-          gravity: enemy.body.allowGravity,
-          y: enemy.y,
-          element: enemy.getData("enemyPowerType"),
-          visualElement: enemy.getData("visual")?.getData("elementId"),
-          rigbySkeleton: enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
-          articulatedBones: (enemy.getData("visual")?.getData("authoredSprite")?.skeleton?.bones?.length || 0) > 1,
-        })),
+        ).map((enemy) => {
+          const sprite = enemy.getData("visual")?.getData("authoredSprite");
+          const bones = Array.isArray(sprite?.skeleton?.bones)
+            ? sprite.skeleton.bones : Object.values(sprite?.skeleton?.bones || {});
+          return {
+            type: enemy.getData("aiType"),
+            gravity: enemy.body.allowGravity,
+            y: enemy.y,
+            element: enemy.getData("enemyPowerType"),
+            visualElement: enemy.getData("visual")?.getData("elementId"),
+            rigbySkeleton: sprite?.getData("rigbySkeleton") === true,
+            articulatedBones: bones.length > 1,
+          };
+        }),
         bossRigby: scene.bossVisual?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
-        bossBoneCount: scene.bossVisual?.getData("authoredSprite")?.skeleton?.bones?.length || 0,
+        bossBoneCount: (() => {
+          const bones = scene.bossVisual?.getData("authoredSprite")?.skeleton?.bones;
+          return Array.isArray(bones) ? bones.length : Object.keys(bones || {}).length;
+        })(),
         heroId: scene.selectedHero?.id,
         chances: scene.chances,
         hearts: scene.health,
@@ -1231,8 +1239,10 @@ try {
     if (enemies.some((enemy) => {
       const visual = enemy.getData("visual");
       const sprite = visual?.getData("authoredSprite");
+      const bones = Array.isArray(sprite?.skeleton?.bones)
+        ? sprite.skeleton.bones : Object.values(sprite?.skeleton?.bones || {});
       const hasOriginalPngRig = sprite?.getData("rigbySkeleton") === true &&
-        !!sprite.skeleton && (sprite.skeleton.bones?.length || 0) > 1;
+        !!sprite.skeleton && bones.length > 1;
       return !visual?.visible || !sprite?.active || !hasOriginalPngRig ||
         visual.getData("approvedArtSprite") !== sprite || !sprite.visible;
     })) {
