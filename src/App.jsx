@@ -3815,13 +3815,9 @@ class ZeroGameScene extends Phaser.Scene {
       });
       boss.setVelocity(0, 0);
       const defeatedBossSprite = this.bossVisual?.getData("authoredSprite");
-      if (defeatedBossSprite?.active) {
-        const bossId = this.bossVisual?.getData("bossSheetId");
-        const defeatPose = this.bossPoseTextures?.[bossId]?.defeat;
-        if (defeatedBossSprite.getData("rigbySkeleton")) {
-          defeatedBossSprite.setData("rigbyCurrentClip", "defeat");
-          defeatedBossSprite.play("defeat", false, 0.14);
-        } else if (defeatPose) defeatedBossSprite.setTexture(defeatPose);
+      if (defeatedBossSprite?.active && defeatedBossSprite.getData("rigbySkeleton")) {
+        defeatedBossSprite.setData("rigbyCurrentClip", "defeat");
+        defeatedBossSprite.play("defeat", false, 0.14);
         defeatedBossSprite.setData("defeatUntil", this.time.now + 950);
       }
       this.tweens.add({ targets: this.bossVisual, angle: 360, scale: 0.1,
