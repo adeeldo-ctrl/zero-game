@@ -3349,30 +3349,15 @@ class ZeroGameScene extends Phaser.Scene {
   }
 
   hitEnemy(projectile, enemy) {
-    if (!projectile.active || !enemy.active || enemy.getData("defeatCounted")) return;
-    if (enemy.getData("frozen") || enemy.getData("rolling")) {
-      const blockedGlow = projectile.getData("glow");
-      const blockedTrail = projectile.getData("trail");
-      if (blockedGlow?.active) blockedGlow.destroy();
-      if (blockedTrail?.active) blockedTrail.destroy();
-      projectile.destroy();
-      return;
-    }
-    const projectilePower = projectile.getData("powerType") || this.powerType;
-    // The frozen shape follows the power that hit it, not a random enemy tint.
-    const ballElement = getElement(projectilePower);
-    const hitPalette = { id: ballElement.id, effect: ballElement.effect, ball: ballElement.ball,
-      edge: ballElement.edge, glow: ballElement.glow, trail: ballElement.trail };
-    this.audio.play("ballImpact");
-    this.spawnElementParticles(enemy.x, enemy.y - 10, projectilePower, 18, 1.1);
-    const superHit = !!projectile.getData("superAttack");
-    const specialHit = !!projectile.getData("specialAttack");
-    const weaponDamage = Math.max(1, Number(projectile.getData("weaponDamage")) || 1);
-    const explosiveRadius = Math.max(0, Number(projectile.getData("explosiveRadius")) || 0);
-    const salvoId = projectile.getData("salvoId");
-    const impactX = projectile.x, impactY = projectile.y;
+    if (!projectile?.active || !enemy?.active || enemy.getData("defeatCounted")) return;
     const glow = projectile.getData("glow");
     const trail = projectile.getData("trail");
+    const impactX = projectile.x, impactY = projectile.y;
+    const weaponDamage = Math.max(1, Number(projectile.getData("weaponDamage")) || 1);
+    const explosiveRadius = Math.max(0, Number(projectile.getData("explosiveRadius")) || 0);
+    const superHit = !!projectile.getData("superAttack");
+    const specialHit = !!projectile.getData("specialAttack");
+    const salvoId = projectile.getData("salvoId");
     if (salvoId && enemy.getData("lastShotgunSalvo") === salvoId) {
       if (glow?.active) glow.destroy();
       if (trail?.active) trail.destroy();
@@ -3380,120 +3365,77 @@ class ZeroGameScene extends Phaser.Scene {
       return;
     }
     if (salvoId) enemy.setData("lastShotgunSalvo", salvoId);
-    if (glow && glow.active) glow.destroy();
-    if (trail && trail.active) trail.destroy();
+    if (glow?.active) glow.destroy();
+    if (trail?.active) trail.destroy();
     projectile.destroy();
-    if (explosiveRadius > 0) this.detonateExplosive(impactX, impactY, explosiveRadius, Math.max(1, weaponDamage - 1), enemy);
 
+    if (explosiveRadius > 0) {
+      this.detonateExplosive(impactX, impactY, explosiveRadius, Math.max(1, weaponDamage - 1), enemy);
+    }
     if (enemy.getData("isBoss")) {
       this.hitBoss(enemy, superHit ? 4 : specialHit ? 3 : weaponDamage);
       return;
     }
-    const hits = (enemy.getData("hitCount") || 0) + (superHit || specialHit ? 2 : weaponDamage);
-    enemy.setData("hitCount", hits);
+
+    const tier = enemy.getData("enemyTier");
+    const enemyClass = enemy.getData("enemyClass");
+    const maxHealth = enemy.getData("maxHealth") ||
+      (tier === "boss-attendant" ? 5 : enemyClass === "heavy" ? 5 : enemyClass === "special" ? 3 : 2);
+    if (!enemy.getData("maxHealth")) {
+      enemy.setData("maxHealth", maxHealth);
+      enemy.setData("health", maxHealth);
+    }
+    const damage = superHit ? 4 : specialHit ? 3 : weaponDamage;
+    const health = Math.max(0, (enemy.getData("health") ?? maxHealth) - damage);
+    enemy.setData("health", health);
+    this.audio?.play?.("ballImpact");
+    this.spawnElementParticles(impactX, impactY, "fire", 12, 0.85, "gun-impact");
     this.addScore(100);
+
     const visual = enemy.getData("visual");
-    if (hits === 1) {
-      enemy.setData("frozen", true); enemy.setVelocity(0, 0);
-      const hitVisual = this.playEnemyReactionAnimation(enemy, "hit");
-      const approvedHitSprite = visual?.getData("approvedArtSprite");
-      if (approvedHitSprite?.active) {
-        // Static approved cutouts still get a readable impact reaction while
-        // the original atlas animation remains available for non-cutout enemies.
-        this.tweens.add({
-          targets: approvedHitSprite,
-          scaleX: approvedHitSprite.scaleX * 0.82,
-          scaleY: approvedHitSprite.scaleY * 1.12,
-          angle: enemy.x < this.hero.x ? -8 : 8,
-          y: approvedHitSprite.y + 5,
-          duration: 105,
-          yoyo: true,
-          ease: "Sine.easeOut",
-        });
-      }
-      if (hitVisual) {
-        this.time.delayedCall(440, () => {
-          if (enemy.active && hitVisual.active && enemy.getData("frozen")) hitVisual.setVisible(false);
-        });
-      } else if (visual?.active) visual.setVisible(false);
-      const palette = hitPalette;
-      this.spawnSnowballParticles(enemy.x, enemy.y, "freeze", 18, 1.1, hitPalette.id);
-      const ball = this.createElementBall(enemy.x, enemy.y, palette);
-      const powerTier = enemy.getData("snowballPowerTier") || 1;
-      ball.setScale(1.15 + Math.min(20, powerTier) * 0.018);
-      enemy.setData("elementBall", ball);
-      enemy.setData("ballPalette", palette);
-      this.tweens.add({ targets: ball, scale: 1.18, duration: 180, yoyo: true });
-      if (!this.snowballTutorialShown) {
-        this.snowballTutorialShown = true;
-        this.statusLabel.setText("FROZEN! MOVE CLOSE AND TAP FIRE TO KICK").setColor("#9feaff");
-      }
-    } else {
-      const ball = enemy.getData("elementBall");
-      if (ball?.active) { ball.setScale(1 + hits * 0.12); this.tweens.add({ targets: ball, angle: ball.angle + 18, duration: 90, yoyo: true }); }
+    if (visual?.active) {
+      this.playEnemyReactionAnimation(enemy, "hit");
+      this.tweens.add({
+        targets: visual,
+        x: visual.x + this.facing * 9,
+        angle: this.facing * 6,
+        duration: 65,
+        yoyo: true,
+        ease: "Sine.easeOut"
+      });
     }
-    const burst = this.add.circle(enemy.x, enemy.y, 20 + hits * 5,
-      hits === 1 ? hitPalette.glow : hitPalette.edge, 0.82)
-      .setStrokeStyle(3, 0xffffff).setDepth(18);
-    this.tweens.add({ targets: burst, scale: 2.4, alpha: 0, duration: 230,
-      onComplete: () => burst.destroy() });
-    this.spawnElementBallEffects(enemy.x, enemy.y, hitPalette.id, "impact", 0.9);
+    enemy.setVelocity(this.facing * (health <= 0 ? 245 : 135), health <= 0 ? -175 : -75);
+    const hitFlash = this.add.circle(enemy.x, enemy.y - 12, 18 + damage * 3, 0xffc36a, 0.82)
+      .setStrokeStyle(3, 0xffffff, 0.95).setDepth(25);
+    this.tweens.add({
+      targets: hitFlash, scale: 2.2, alpha: 0, duration: 170,
+      onComplete: () => hitFlash.destroy()
+    });
 
-    if (enemy.getData("frozen") || !visual || !visual.active) {
-      if (hits >= 3) {
-        const ball = enemy.getData("elementBall");
-        if (ball?.active) this.tweens.add({ targets: ball, scale: 1.9, alpha: 0, duration: 220, onComplete: () => ball.destroy() });
-        this.spawnSnowballParticles(enemy.x, enemy.y, "impact", 24, 1.2, hitPalette.id);
-        const pop = this.add.circle(enemy.x, enemy.y, 28, hitPalette.edge, 0.9).setStrokeStyle(4, 0xffffff).setDepth(20);
-        this.spawnElementParticles(enemy.x, enemy.y, hitPalette.id, 24, 1.25);
-        this.tweens.add({ targets: pop, scale: 3.2, alpha: 0, duration: 260, onComplete: () => pop.destroy() });
-        this.audio.play("defeat");
-        const defeatVisual = this.playEnemyReactionAnimation(enemy, "defeat");
-        if (defeatVisual) {
-          this.tweens.add({ targets: defeatVisual, alpha: 0, scale: 0.42, angle: 18, duration: 760,
-            onComplete: () => { if (defeatVisual.active) defeatVisual.destroy(); } });
-        }
-        this.dropReward(enemy.x, enemy.y); this.addScore(500); this.recordEnemyDefeat(enemy); enemy.destroy();
-        this.statusLabel.setText("ELEMENTAL ORB POPPED!"); this.statusLabel.setColor("#62ffb4");
+    if (health > 0) {
+      if (this.statusLabel?.active) {
+        this.statusLabel.setText(`HIT! ${health}/${maxHealth} HP`).setColor("#ffcf7a");
       }
-      return;
-    }
-    const damage = visual.getData("damageParts");
-    if (hits === 1) {
-      if (damage.hornL?.active) damage.hornL.destroy();
-      this.statusLabel.setText("SUPER FIRE HIT!");
-      this.statusLabel.setColor("#ffe17a");
-      this.tweens.add({ targets: visual, x: visual.x + this.facing * 12,
-        angle: 7, duration: 65, yoyo: true });
-      return;
-    }
-    if (hits === 2) {
-      if (damage.hornR?.active) damage.hornR.destroy();
-      if (damage.armR?.active) damage.armR.destroy();
-      this.statusLabel.setText("ENEMY BADLY DAMAGED!");
-      this.statusLabel.setColor("#ffad5c");
-      this.tweens.add({ targets: visual, angle: 14,
-        duration: 75, yoyo: true, repeat: 1 });
       return;
     }
 
-    const finalBurst = this.add.circle(enemy.x, enemy.y, 28, 0xffd45e, 1)
-      .setStrokeStyle(5, 0xffffff).setDepth(20);
-    this.tweens.add({ targets: finalBurst, scale: 3.8, alpha: 0,
-      duration: 320, onComplete: () => finalBurst.destroy() });
+    enemy.setData("defeatCounted", true);
+    this.audio?.play?.("defeat");
     const defeatVisual = this.playEnemyReactionAnimation(enemy, "defeat");
-    if (defeatVisual) {
-      this.tweens.add({ targets: defeatVisual, alpha: 0, scale: 0.42, angle: 18, duration: 320,
-        onComplete: () => { if (defeatVisual.active) defeatVisual.destroy(); } });
-    } else if (visual.active) visual.destroy();
-    this.audio.play("defeat");
+    if (defeatVisual?.active) {
+      this.tweens.add({
+        targets: defeatVisual, alpha: 0, scale: 0.48, angle: this.facing * 18,
+        duration: 260, onComplete: () => { if (defeatVisual.active) defeatVisual.destroy(); }
+      });
+    } else if (visual?.active) {
+      this.tweens.add({ targets: visual, alpha: 0, scale: 0.5, duration: 240,
+        onComplete: () => { if (visual.active) visual.destroy(); } });
+    }
     this.dropReward(enemy.x, enemy.y);
     this.addScore(500);
     this.recordEnemyDefeat(enemy);
-    enemy.destroy();
-    this.statusLabel.setText("ENEMY DEFEATED!");
-    this.statusLabel.setColor("#62ffb4");
-
+    this.time.delayedCall(270, () => { if (enemy.active) enemy.destroy(); });
+    if (this.statusLabel?.active) this.statusLabel.setText("ENEMY DEFEATED!").setColor("#62ffb4");
   }
 
   createBossVisual(enemy) {
