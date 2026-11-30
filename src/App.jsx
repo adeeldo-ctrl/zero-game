@@ -5869,22 +5869,6 @@ class ZeroGameScene extends Phaser.Scene {
       const heroDistance = Phaser.Math.Distance.Between(enemy.x, enemy.y, this.hero.x, this.hero.y);
       const ambientIdleActive = !enemy.getData("isTimeHunter") && !enemy.getData("frozen") &&
         !enemy.getData("rolling") && this.updateEnemyAmbientIdle(enemy, aiType, heroDistance, time);
-      const rigSprite = enemyVisual?.getData("authoredSprite");
-      if (rigSprite?.active && rigSprite.getData("rigbySkeleton") &&
-          time >= (enemy.getData("rigAnimationLockUntil") || 0)) {
-        const velocityX = enemy.body?.velocity?.x || 0;
-        const velocityY = enemy.body?.velocity?.y || 0;
-        const nextClip = ambientIdleActive
-          ? (enemy.getData("ambientIdleClip") || "idle-look-around")
-          : !enemy.body?.blocked?.down
-            ? velocityY < -18 ? "jump" : "fall"
-            : Math.abs(velocityX) > 18 ? "locomotion" : "idle";
-        if (rigSprite.getData("rigbyCurrentClip") !== nextClip) {
-          rigSprite.setData("rigbyCurrentClip", nextClip);
-          rigSprite.play(nextClip, true, 0.12);
-        }
-      }
-
       if (enemy.getData("rolling")) {
         this.updateRollingBall(enemy, delta);
         return;
@@ -6092,13 +6076,15 @@ class ZeroGameScene extends Phaser.Scene {
           const previousGrounded = enemy.getData("rigWasGrounded");
           const animationLocked = this.time.now < (enemy.getData("rigAnimationLockUntil") || 0);
           if (!animationLocked) {
-            let rigClip = "idle";
-            if (!grounded && vy < -24 && enemy.body?.allowGravity !== false) rigClip = "jump";
-            else if (!grounded && vy > 24 && enemy.body?.allowGravity !== false) rigClip = "fall";
-            else if (grounded && previousGrounded === false) {
+            let rigClip = ambientIdleActive
+              ? (enemy.getData("ambientIdleClip") || "idle-look-around")
+              : "idle";
+            if (!ambientIdleActive && !grounded && vy < -24 && enemy.body?.allowGravity !== false) rigClip = "jump";
+            else if (!ambientIdleActive && !grounded && vy > 24 && enemy.body?.allowGravity !== false) rigClip = "fall";
+            else if (!ambientIdleActive && grounded && previousGrounded === false) {
               rigClip = "land";
               enemy.setData("rigAnimationLockUntil", this.time.now + 180);
-            } else if (Math.abs(vx) > 18) rigClip = "locomotion";
+            } else if (!ambientIdleActive && grounded && Math.abs(vx) > 18) rigClip = "locomotion";
             if (authoredSprite.getData("rigbyCurrentClip") !== rigClip) {
               authoredSprite.setData("rigbyCurrentClip", rigClip);
               authoredSprite.play(rigClip, !["jump", "fall", "land"].includes(rigClip), 0.12);
