@@ -1038,16 +1038,11 @@ try {
           y: enemy.y,
           element: enemy.getData("enemyPowerType"),
           visualElement: enemy.getData("visual")?.getData("elementId"),
-          poseSheet: enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
           rigbySkeleton: enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
-          animatedVisual: enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite") === true ||
-            enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
+          articulatedBones: (enemy.getData("visual")?.getData("authoredSprite")?.skeleton?.bones?.length || 0) > 1,
         })),
-        bossPoseSheet: scene.bossVisual?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
-        pngRigFallbacks: ["astral-eclipse-summoner", "frost-temple-breaker"].map((id) => {
-          const rig = scene.cache?.custom?.rigby2d?.get(`enemy-rig-${id}`);
-          return { id, loaded: !!rig?.skeleton, poseStrip: !!scene.enemyPoseTextures?.[id] };
-        }),
+        bossRigby: scene.bossVisual?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
+        bossBoneCount: scene.bossVisual?.getData("authoredSprite")?.skeleton?.bones?.length || 0,
         heroId: scene.selectedHero?.id,
         chances: scene.chances,
         hearts: scene.health,
@@ -1077,20 +1072,16 @@ try {
     if (stageState.bossStage && stageState.enemies.length !== 0) {
       throw new Error(`Boss stage ${nextStage} must not spawn regular enemies`);
     }
-    if (stageState.enemies.some((enemy) => !enemy.animatedVisual) || (stageState.bossStage && !stageState.bossPoseSheet)) {
-      throw new Error(`Stage ${nextStage} did not render active characters from supplied pose art or their original PNG rigs`);
-    }
-    if (nextStage === 41 && stageState.pngRigFallbacks.some((entry) =>
-      !entry.loaded || entry.poseStrip
-    )) {
-      throw new Error("The two enemies without supplied pose strips must use their own PNG-backed rigs: " +
-        JSON.stringify(stageState.pngRigFallbacks));
+    if (stageState.enemies.some((enemy) => !enemy.rigbySkeleton || !enemy.articulatedBones) ||
+        (stageState.bossStage && (!stageState.bossRigby || stageState.bossBoneCount < 2))) {
+      throw new Error(`Stage ${nextStage} did not render all active characters through their articulated PNG rigs`);
     }
     if (stageState.bossStage) {
       await page.waitForFunction(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
         const sprite = scene?.bossVisual?.getData("authoredSprite");
-        return sprite?.getData("poseSheetSprite") && scene.time.now >= (sprite.getData("entranceUntil") || 0);
+        return sprite?.getData("rigbySkeleton") && !!sprite.skeleton &&
+          scene.time.now >= (sprite.getData("entranceUntil") || 0);
       }, undefined, { timeout: 4000 });
       await page.evaluate(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
@@ -1106,14 +1097,19 @@ try {
       await page.waitForFunction(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
         const sprite = scene?.bossVisual?.getData("authoredSprite");
-        return sprite?.getData("poseSheetSprite") && sprite.texture.key.endsWith("-attack");
+        return sprite?.getData("rigbySkeleton") && !!sprite.skeleton &&
+          sprite.getData("rigbyCurrentClip") === "attack";
       }, undefined, { timeout: 3000 });
-      const bossPose = await page.evaluate(() => {
+      const bossRigState = await page.evaluate(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-        return scene.bossVisual.getData("authoredSprite").texture.key;
+        const sprite = scene.bossVisual.getData("authoredSprite");
+        return {
+          clip: sprite.getData("rigbyCurrentClip"),
+          bones: sprite.skeleton?.bones?.length || 0,
+        };
       });
-      if (bossPose !== `boss-pose-${stageState.bossId}-attack`) {
-        throw new Error(`Boss ${stageState.bossId} did not switch to its supplied attack pose: ${bossPose}`);
+      if (bossRigState.clip !== "attack" || bossRigState.bones < 2) {
+        throw new Error(`Boss ${stageState.bossId} did not activate its PNG skeletal attack clip: ${JSON.stringify(bossRigState)}`);
       }
       // The signature check temporarily places the hero beside the boss.
       // Restore a safe, grounded test position before advancing the campaign.
