@@ -66,6 +66,7 @@ import { getBossPhase, isValidJumpStomp } from "./combatRules";
 import { getBossAttendantWaveSize, BOSS_ATTENDANT_MAX_ACTIVE, getBossSignatureProfile } from "./bossEncounterRules";
 import { canKickElementBall, canRollingBallHitTarget, isRollingBallOutOfBounds, calculateRollingBallMotion } from "./snowballRules";
 import { getEnemyMovementSpeed, getSnowballPowerTier, REGULAR_ENEMY_VISUAL_SCALE } from "./enemyRules";
+import { ARCADE_WEAPONS, getNextArcadeWeapon } from "./arcadeCombat";
 import { MOBILE_ACTION_BUTTONS, enqueueMobileAction, consumeMobileAction } from "./mobileActionQueue";
 import "./App.css";
 
@@ -411,6 +412,9 @@ class ZeroGameScene extends Phaser.Scene {
     this.attackHeld = false;
     this.attackChargeStart = 0;
     this.attackCharge = 0;
+    this.selectedWeapon = "pistol";
+    this.nextWeaponFireAt = 0;
+    this.grenadeCooldownUntil = 0;
     this.superReadyAt = 0;
     this.jumpFlipDirection = 1;
     this.jumpStartedAt = 0;
@@ -523,7 +527,8 @@ class ZeroGameScene extends Phaser.Scene {
       up: Phaser.Input.Keyboard.KeyCodes.UP,
       attack: Phaser.Input.Keyboard.KeyCodes.X,
       super: Phaser.Input.Keyboard.KeyCodes.Z,
-      cyclePower: Phaser.Input.Keyboard.KeyCodes.C,
+      cycleWeapon: Phaser.Input.Keyboard.KeyCodes.Q,
+      grenade: Phaser.Input.Keyboard.KeyCodes.G,
       special1: Phaser.Input.Keyboard.KeyCodes.ONE,
       special2: Phaser.Input.Keyboard.KeyCodes.TWO,
       special3: Phaser.Input.Keyboard.KeyCodes.THREE,
@@ -2408,7 +2413,9 @@ class ZeroGameScene extends Phaser.Scene {
       fontSize: "12px", color: "#d9f6ff", fontStyle: "bold"
     }).setDepth(21);
 
-    this.powerLabel = this.add.text(640, 19, "POWER: FIRE • P1/20 [C]", { fontSize: "13px", color: "#ffb45e", fontStyle: "bold" }).setDepth(21);
+    this.powerLabel = this.add.text(640, 19, "GUNS: Q / MOBILE GUN", { fontSize: "12px", color: "#ffcf7a", fontStyle: "bold" }).setDepth(21);
+    this.weaponLabel = this.add.text(480, 62, "WEAPON: PISTOL [Q]", { fontSize: "11px", color: "#ffd36b", fontStyle: "bold" }).setOrigin(0.5, 0).setDepth(22).setInteractive({ useHandCursor: true });
+    this.weaponLabel.on("pointerdown", () => this.cycleWeapon());
     this.enemyLabel = this.add.text(
       390, 19, `ENEMIES: 0/${this.stageEnemyCount}`, {
         fontSize: "18px",
@@ -2525,6 +2532,14 @@ class ZeroGameScene extends Phaser.Scene {
       this.cyclePower();
       return;
     }
+    if (action === "weaponCycle") {
+      this.cycleWeapon();
+      return;
+    }
+    if (action === "grenade") {
+      this.throwGrenade();
+      return;
+    }
     this.touch[action] = true;
   }
 
@@ -2599,9 +2614,9 @@ class ZeroGameScene extends Phaser.Scene {
   }
 
   createControl(x, y, label, action) {
-    const accents = { attack: 0xffa33c, super: 0xffd36b, jump: 0x75eaff, special1: 0xff8b5e, special2: 0x72e0ff, special3: 0xc69bff, cyclePower: 0x9cebdc };
+    const accents = { attack: 0xffa33c, super: 0xffd36b, jump: 0x75eaff, special1: 0xff8b5e, special2: 0x72e0ff, special3: 0xc69bff, cyclePower: 0x9cebdc, weaponCycle: 0xffd36b, grenade: 0xff855e };
     const accent = accents[action] || 0x75eaff;
-    const baseFill = action === "attack" ? 0x9b451f : (action.startsWith("special") || action === "cyclePower") ? 0x263c72 : 0x176184;
+    const baseFill = action === "attack" ? 0x9b451f : (action.startsWith("special") || action === "cyclePower" || action === "weaponCycle" || action === "grenade") ? 0x263c72 : 0x176184;
     const glow = this.add.circle(x, y, (action.startsWith("special") || action === "cyclePower") ? 45 : 54, accent, 0.12).setDepth(28);
     const ring = this.add.circle(x, y, 49, 0x000000, 0)
       .setStrokeStyle(4, accent, 0.72).setDepth(29);
@@ -3333,139 +3348,91 @@ class ZeroGameScene extends Phaser.Scene {
   }
 
   hitEnemy(projectile, enemy) {
-    if (!projectile.active || !enemy.active || enemy.getData("defeatCounted")) return;
-    if (enemy.getData("frozen") || enemy.getData("rolling")) {
-      const blockedGlow = projectile.getData("glow");
-      const blockedTrail = projectile.getData("trail");
-      if (blockedGlow?.active) blockedGlow.destroy();
-      if (blockedTrail?.active) blockedTrail.destroy();
+    if (!projectile?.active || !enemy?.active || enemy.getData("defeatCounted")) return;
+    const glow = projectile.getData("glow");
+    const trail = projectile.getData("trail");
+    const impactX = projectile.x, impactY = projectile.y;
+    const weaponDamage = Math.max(1, Number(projectile.getData("weaponDamage")) || 1);
+    const explosiveRadius = Math.max(0, Number(projectile.getData("explosiveRadius")) || 0);
+    const superHit = !!projectile.getData("superAttack");
+    const specialHit = !!projectile.getData("specialAttack");
+    const salvoId = projectile.getData("salvoId");
+    if (salvoId && enemy.getData("lastShotgunSalvo") === salvoId) {
+      if (glow?.active) glow.destroy();
+      if (trail?.active) trail.destroy();
       projectile.destroy();
       return;
     }
-    const projectilePower = projectile.getData("powerType") || this.powerType;
-    // The frozen shape follows the power that hit it, not a random enemy tint.
-    const ballElement = getElement(projectilePower);
-    const hitPalette = { id: ballElement.id, effect: ballElement.effect, ball: ballElement.ball,
-      edge: ballElement.edge, glow: ballElement.glow, trail: ballElement.trail };
-    this.audio.play("ballImpact");
-    this.spawnElementParticles(enemy.x, enemy.y - 10, projectilePower, 18, 1.1);
-    const superHit = !!projectile.getData("superAttack");
-    const specialHit = !!projectile.getData("specialAttack");
-    const glow = projectile.getData("glow");
-    const trail = projectile.getData("trail");
-    if (glow && glow.active) glow.destroy();
-    if (trail && trail.active) trail.destroy();
+    if (salvoId) enemy.setData("lastShotgunSalvo", salvoId);
+    if (glow?.active) glow.destroy();
+    if (trail?.active) trail.destroy();
     projectile.destroy();
 
+    if (explosiveRadius > 0) {
+      this.detonateExplosive(impactX, impactY, explosiveRadius, Math.max(1, weaponDamage - 1), enemy);
+    }
     if (enemy.getData("isBoss")) {
-      this.hitBoss(enemy, superHit ? 4 : specialHit ? 3 : 1);
+      this.hitBoss(enemy, superHit ? 4 : specialHit ? 3 : weaponDamage);
       return;
     }
-    const hits = (enemy.getData("hitCount") || 0) + (superHit || specialHit ? 2 : 1);
-    enemy.setData("hitCount", hits);
+
+    const tier = enemy.getData("enemyTier");
+    const enemyClass = enemy.getData("enemyClass");
+    const maxHealth = enemy.getData("maxHealth") ||
+      (tier === "boss-attendant" ? 5 : enemyClass === "heavy" ? 5 : enemyClass === "special" ? 3 : 2);
+    if (!enemy.getData("maxHealth")) {
+      enemy.setData("maxHealth", maxHealth);
+      enemy.setData("health", maxHealth);
+    }
+    const damage = superHit ? 4 : specialHit ? 3 : weaponDamage;
+    const health = Math.max(0, (enemy.getData("health") ?? maxHealth) - damage);
+    enemy.setData("health", health);
+    this.audio?.play?.("ballImpact");
+    this.spawnElementParticles(impactX, impactY, "fire", 12, 0.85, "gun-impact");
     this.addScore(100);
+
     const visual = enemy.getData("visual");
-    if (hits === 1) {
-      enemy.setData("frozen", true); enemy.setVelocity(0, 0);
-      const hitVisual = this.playEnemyReactionAnimation(enemy, "hit");
-      const approvedHitSprite = visual?.getData("approvedArtSprite");
-      if (approvedHitSprite?.active) {
-        // Static approved cutouts still get a readable impact reaction while
-        // the original atlas animation remains available for non-cutout enemies.
-        this.tweens.add({
-          targets: approvedHitSprite,
-          scaleX: approvedHitSprite.scaleX * 0.82,
-          scaleY: approvedHitSprite.scaleY * 1.12,
-          angle: enemy.x < this.hero.x ? -8 : 8,
-          y: approvedHitSprite.y + 5,
-          duration: 105,
-          yoyo: true,
-          ease: "Sine.easeOut",
-        });
-      }
-      if (hitVisual) {
-        this.time.delayedCall(440, () => {
-          if (enemy.active && hitVisual.active && enemy.getData("frozen")) hitVisual.setVisible(false);
-        });
-      } else if (visual?.active) visual.setVisible(false);
-      const palette = hitPalette;
-      this.spawnSnowballParticles(enemy.x, enemy.y, "freeze", 18, 1.1, hitPalette.id);
-      const ball = this.createElementBall(enemy.x, enemy.y, palette);
-      const powerTier = enemy.getData("snowballPowerTier") || 1;
-      ball.setScale(1.15 + Math.min(20, powerTier) * 0.018);
-      enemy.setData("elementBall", ball);
-      enemy.setData("ballPalette", palette);
-      this.tweens.add({ targets: ball, scale: 1.18, duration: 180, yoyo: true });
-      if (!this.snowballTutorialShown) {
-        this.snowballTutorialShown = true;
-        this.statusLabel.setText("FROZEN! MOVE CLOSE AND TAP FIRE TO KICK").setColor("#9feaff");
-      }
-    } else {
-      const ball = enemy.getData("elementBall");
-      if (ball?.active) { ball.setScale(1 + hits * 0.12); this.tweens.add({ targets: ball, angle: ball.angle + 18, duration: 90, yoyo: true }); }
+    if (visual?.active) {
+      this.playEnemyReactionAnimation(enemy, "hit");
+      this.tweens.add({
+        targets: visual,
+        x: visual.x + this.facing * 9,
+        angle: this.facing * 6,
+        duration: 65,
+        yoyo: true,
+        ease: "Sine.easeOut"
+      });
     }
-    const burst = this.add.circle(enemy.x, enemy.y, 20 + hits * 5,
-      hits === 1 ? hitPalette.glow : hitPalette.edge, 0.82)
-      .setStrokeStyle(3, 0xffffff).setDepth(18);
-    this.tweens.add({ targets: burst, scale: 2.4, alpha: 0, duration: 230,
-      onComplete: () => burst.destroy() });
-    this.spawnElementBallEffects(enemy.x, enemy.y, hitPalette.id, "impact", 0.9);
+    enemy.setVelocity(this.facing * (health <= 0 ? 245 : 135), health <= 0 ? -175 : -75);
+    const hitFlash = this.add.circle(enemy.x, enemy.y - 12, 18 + damage * 3, 0xffc36a, 0.82)
+      .setStrokeStyle(3, 0xffffff, 0.95).setDepth(25);
+    this.tweens.add({
+      targets: hitFlash, scale: 2.2, alpha: 0, duration: 170,
+      onComplete: () => hitFlash.destroy()
+    });
 
-    if (enemy.getData("frozen") || !visual || !visual.active) {
-      if (hits >= 3) {
-        const ball = enemy.getData("elementBall");
-        if (ball?.active) this.tweens.add({ targets: ball, scale: 1.9, alpha: 0, duration: 220, onComplete: () => ball.destroy() });
-        this.spawnSnowballParticles(enemy.x, enemy.y, "impact", 24, 1.2, hitPalette.id);
-        const pop = this.add.circle(enemy.x, enemy.y, 28, hitPalette.edge, 0.9).setStrokeStyle(4, 0xffffff).setDepth(20);
-        this.spawnElementParticles(enemy.x, enemy.y, hitPalette.id, 24, 1.25);
-        this.tweens.add({ targets: pop, scale: 3.2, alpha: 0, duration: 260, onComplete: () => pop.destroy() });
-        this.audio.play("defeat");
-        const defeatVisual = this.playEnemyReactionAnimation(enemy, "defeat");
-        if (defeatVisual) {
-          this.tweens.add({ targets: defeatVisual, alpha: 0, scale: 0.42, angle: 18, duration: 760,
-            onComplete: () => { if (defeatVisual.active) defeatVisual.destroy(); } });
-        }
-        this.dropReward(enemy.x, enemy.y); this.addScore(500); this.recordEnemyDefeat(enemy); enemy.destroy();
-        this.statusLabel.setText("ELEMENTAL ORB POPPED!"); this.statusLabel.setColor("#62ffb4");
+    if (health > 0) {
+      if (this.statusLabel?.active) {
+        this.statusLabel.setText(`HIT! ${health}/${maxHealth} HP`).setColor("#ffcf7a");
       }
       return;
     }
-    const damage = visual.getData("damageParts");
-    if (hits === 1) {
-      if (damage.hornL?.active) damage.hornL.destroy();
-      this.statusLabel.setText("SUPER FIRE HIT!");
-      this.statusLabel.setColor("#ffe17a");
-      this.tweens.add({ targets: visual, x: visual.x + this.facing * 12,
-        angle: 7, duration: 65, yoyo: true });
-      return;
-    }
-    if (hits === 2) {
-      if (damage.hornR?.active) damage.hornR.destroy();
-      if (damage.armR?.active) damage.armR.destroy();
-      this.statusLabel.setText("ENEMY BADLY DAMAGED!");
-      this.statusLabel.setColor("#ffad5c");
-      this.tweens.add({ targets: visual, angle: 14,
-        duration: 75, yoyo: true, repeat: 1 });
-      return;
-    }
-
-    const finalBurst = this.add.circle(enemy.x, enemy.y, 28, 0xffd45e, 1)
-      .setStrokeStyle(5, 0xffffff).setDepth(20);
-    this.tweens.add({ targets: finalBurst, scale: 3.8, alpha: 0,
-      duration: 320, onComplete: () => finalBurst.destroy() });
+    if (!this.recordEnemyDefeat(enemy)) return;
+    this.audio?.play?.("defeat");
     const defeatVisual = this.playEnemyReactionAnimation(enemy, "defeat");
-    if (defeatVisual) {
-      this.tweens.add({ targets: defeatVisual, alpha: 0, scale: 0.42, angle: 18, duration: 320,
-        onComplete: () => { if (defeatVisual.active) defeatVisual.destroy(); } });
-    } else if (visual.active) visual.destroy();
-    this.audio.play("defeat");
+    if (defeatVisual?.active) {
+      this.tweens.add({
+        targets: defeatVisual, alpha: 0, scale: 0.48, angle: this.facing * 18,
+        duration: 260, onComplete: () => { if (defeatVisual.active) defeatVisual.destroy(); }
+      });
+    } else if (visual?.active) {
+      this.tweens.add({ targets: visual, alpha: 0, scale: 0.5, duration: 240,
+        onComplete: () => { if (visual.active) visual.destroy(); } });
+    }
     this.dropReward(enemy.x, enemy.y);
     this.addScore(500);
-    this.recordEnemyDefeat(enemy);
-    enemy.destroy();
-    this.statusLabel.setText("ENEMY DEFEATED!");
-    this.statusLabel.setColor("#62ffb4");
-
+    this.time.delayedCall(270, () => { if (enemy.active) enemy.destroy(); });
+    if (this.statusLabel?.active) this.statusLabel.setText("ENEMY DEFEATED!").setColor("#62ffb4");
   }
 
   createBossVisual(enemy) {
@@ -5267,73 +5234,123 @@ class ZeroGameScene extends Phaser.Scene {
     });
   }
 
-  fireAttack(charge = 0) {
+  cycleWeapon() {
+    this.selectedWeapon = getNextArcadeWeapon(this.selectedWeapon);
+    const weapon = ARCADE_WEAPONS[this.selectedWeapon];
+    if (this.weaponLabel?.active) this.weaponLabel.setText(`WEAPON: ${weapon.label} [Q]`);
+    if (this.statusLabel?.active) this.statusLabel.setText(`${weapon.label} EQUIPPED`).setColor("#ffd36b");
+    this.audio?.play?.("ui");
+  }
+
+  fireSelectedWeapon() {
+    const weapon = ARCADE_WEAPONS[this.selectedWeapon] || ARCADE_WEAPONS.pistol;
     const now = this.time.now;
-    if (now - this.lastAttack < 170) return;
-    this.lastAttack = now;
-    this.audio.unlock();
-    this.audio.play(`${this.selectedHero?.id || "ryo"}Attack`);
-    this.audio.play(`element-${this.powerType}`);
-    this.normalAttackUntil = now + 190;
-    const combo = now - (this.lastComboAt || 0) < 620 ? ((this.normalComboCount || 0) + 1) % 3 : 0;
-    this.normalComboCount = combo;
-    this.lastComboAt = now;
-    this.normalAttackKind = combo === 2 ? "kick" : "punch";
-    if (this.kickNearestElementBall()) return;
-    const meleeTarget = this.enemies.getChildren().find((enemy) => enemy.active &&
-      !enemy.getData("frozen") && Math.abs(enemy.y - this.hero.y) < 72 &&
-      (enemy.x - this.hero.x) * this.facing > -18 &&
-      (enemy.x - this.hero.x) * this.facing < 88);
-    if (meleeTarget) {
-      this.audio.play(combo === 2 ? "kick" : "punch");
-      if (meleeTarget.getData("isBoss")) this.hitBoss(meleeTarget, combo === 2 ? 3 : 2);
-      else {
-        const strike = this.projectiles.create(this.hero.x + this.facing * 42, this.hero.y - 12, `shot-${this.powerType}`);
-        strike.setData("specialAttack", combo === 2);
-        strike.setData("powerType", this.powerType);
-        this.hitEnemy(strike, meleeTarget);
-        meleeTarget.setVelocity(this.facing * (combo === 2 ? 310 : 185), combo === 2 ? -260 : -120);
-        this.addScore(40);
-      }
-      const impact = this.add.circle(meleeTarget.x, meleeTarget.y - 12, combo === 2 ? 26 : 18,
-        combo === 2 ? 0xffc766 : 0xffffff, 0.82).setDepth(25);
-      this.tweens.add({ targets: impact, scale: 2.4, alpha: 0, duration: 180, onComplete: () => impact.destroy() });
-    }
-    const power = this.getPowerPalette();
-    const strength = Phaser.Math.Clamp(charge / 1500, 0, 1);
-    const isFire = this.powerType === "fire";
-    // Fire has three mechanically distinct normal attacks: quick Ember Shot,
-    // a two-lane Flame Fan, and a slower wide Dragon Wave on the kick beat.
-    const fireKind = isFire ? (combo === 1 ? "fan" : combo === 2 ? "dragon-wave" : "ember-shot") : "element-shot";
-    const radius = 22 + strength * 22;
-    const startX = this.hero.x + this.facing * 43, startY = this.hero.y - 8;
-    const shots = fireKind === "fan" ? [{ y: -13, vy: -72 }, { y: 13, vy: 72 }] : [{ y: 0, vy: 0 }];
-    shots.forEach((shot) => {
-      const wide = fireKind === "dragon-wave";
-      const shotX = startX, shotY = startY + shot.y;
-      const glow = this.add.circle(shotX, shotY, wide ? radius * 1.8 : radius * 1.15, power.glow, wide ? 0.68 : 0.5).setDepth(12);
-      const projectile = this.projectiles.create(shotX, shotY, `shot-${this.powerType}`);
-      projectile.setTint(power.ball).setScale(wide ? 2.9 + strength * 1.1 : fireKind === "fan" ? 1.35 + strength : 1.8 + strength * 1.8).setDepth(14);
-      const speed = wide ? 560 + strength * 160 : fireKind === "fan" ? 660 + strength * 180 : 780 + strength * 300;
-      projectile.setVelocityX(this.facing * speed).setVelocityY(shot.vy);
+    if (now < (this.nextWeaponFireAt || 0)) return;
+    this.nextWeaponFireAt = now + weapon.cooldown;
+    const muzzleX = this.hero.x + this.facing * 42;
+    const muzzleY = this.hero.y - 12;
+    const salvoId = weapon.id === "shotgun" || weapon.id === "flame" ? now : null;
+    weapon.spread.forEach((spreadAngle) => {
+      const projectile = this.projectiles.create(muzzleX, muzzleY, "shot-fire");
+      projectile.setTint(weapon.tint).setScale(weapon.scale).setDepth(17);
       projectile.body.setAllowGravity(false);
-      projectile.body.setSize(wide ? 48 : fireKind === "fan" ? 18 : 22 + strength * 24, wide ? 34 : 18 + strength * 12);
-      projectile.body.setOffset(0, 0); projectile.setData("glow", glow);
-      projectile.setData("powerType", this.powerType); projectile.setData("charge", strength);
-      projectile.setData("fireAttackType", fireKind);
-      this.spawnElementParticles(shotX, shotY, this.powerType, wide ? 18 : 8, wide ? 1.15 : 0.75, fireKind);
-      const trail = this.add.circle(shotX - this.facing * (wide ? 24 : 12), shotY, wide ? 17 : 9 + strength * 8, power.trail, 0.9).setDepth(13);
+      projectile.body.setSize(weapon.id === "rocket" ? 28 : weapon.id === "laser" ? 34 : 14,
+        weapon.id === "rocket" ? 18 : weapon.id === "laser" ? 8 : 9);
+      projectile.body.setVelocity(
+        Math.cos(spreadAngle) * this.facing * weapon.speed,
+        Math.sin(spreadAngle) * weapon.speed
+      );
+      projectile.setData("powerType", "fire");
+      projectile.setData("weaponDamage", weapon.damage);
+      if (salvoId) projectile.setData("salvoId", salvoId);
+      if (weapon.explosiveRadius) projectile.setData("explosiveRadius", weapon.explosiveRadius);
+      const glow = this.add.circle(muzzleX, muzzleY, weapon.id === "rocket" ? 22 : weapon.id === "laser" ? 9 : 11,
+        weapon.tint, 0.48).setDepth(16);
+      projectile.setData("glow", glow);
+      const trail = this.add.circle(muzzleX - this.facing * 15, muzzleY,
+        weapon.id === "rocket" ? 12 : weapon.id === "laser" ? 4 : 5, weapon.tint, 0.78).setDepth(15);
       projectile.setData("trail", trail);
-      this.tweens.add({ targets: projectile, angle: this.facing * (wide ? 18 : 360), duration: wide ? 260 : 240, repeat: -1 });
-      this.tweens.add({ targets: glow, scale: wide ? 2.5 : 1.9 + strength, alpha: 0.04, duration: 170, yoyo: true, repeat: -1 });
-      this.time.delayedCall(1500, () => { if (projectile.active) { if (glow.active) glow.destroy(); if (trail.active) trail.destroy(); projectile.destroy(); } });
+      this.spawnElementParticles(muzzleX, muzzleY, "fire", weapon.id === "shotgun" ? 5 : 8, 0.72, `muzzle-${weapon.id}`);
+      if (weapon.id === "rocket") {
+        this.tweens.add({ targets: projectile, angle: this.facing * 360, duration: 420, repeat: -1 });
+      } else if (weapon.id === "laser") {
+        projectile.setScale(weapon.scale * 1.5, 0.55);
+        this.tweens.add({ targets: projectile, alpha: 0.45, duration: 90, yoyo: true, repeat: 2 });
+      } else if (weapon.id === "flame") {
+        this.tweens.add({ targets: projectile, scale: weapon.scale * 1.35, alpha: 0.3, duration: 140, yoyo: true, repeat: 2 });
+      }
+      this.time.delayedCall(weapon.lifetime, () => {
+        if (projectile.active) projectile.destroy();
+        if (glow.active) glow.destroy();
+        if (trail.active) trail.destroy();
+      });
     });
-    if (fireKind === "dragon-wave") {
-      const arc = this.add.arc(startX + this.facing * 18, startY, 42, 205, 155, false, 0xffa23b, 0.85)
-        .setStrokeStyle(9, 0xffdf75, 0.95).setDepth(13);
-      this.tweens.add({ targets: arc, scaleX: 2.2, scaleY: 1.35, alpha: 0, duration: 320, onComplete: () => arc.destroy() });
+    this.audio?.play?.("element-fire");
+    this.tweens.add({ targets: this.heroVisual, scaleX: this.facing * 1.1, duration: 55, yoyo: true });
+  }
+
+  detonateExplosive(x, y, radius, damage, directTarget = null) {
+    const blast = this.add.circle(x, y, 18, 0xff8a35, 0.48)
+      .setStrokeStyle(5, 0xffe29a, 0.98).setDepth(27);
+    this.tweens.add({
+      targets: blast, scale: Math.max(1.5, radius / 18), alpha: 0,
+      duration: 300, ease: "Cubic.easeOut", onComplete: () => blast.destroy()
+    });
+    this.spawnElementParticles(x, y, "fire", 34, 1.5, "explosion");
+    this.cameras.main.shake(125, 0.0045);
+    this.audio?.play?.("ballImpact");
+    this.enemies.getChildren().forEach((target) => {
+      if (!target.active || target === directTarget || target.getData("isBoss") ||
+          Phaser.Math.Distance.Between(x, y, target.x, target.y) > radius) return;
+      const splash = this.projectiles.create(target.x, target.y, "shot-fire");
+      splash.setData("powerType", "fire");
+      splash.setData("weaponDamage", damage);
+      this.hitEnemy(splash, target);
+    });
+    const boss = this.boss;
+    if (boss?.active && boss !== directTarget &&
+        Phaser.Math.Distance.Between(x, y, boss.x, boss.y) <= radius) {
+      this.hitBoss(boss, damage);
     }
-    this.tweens.add({ targets: this.heroVisual, scaleX: this.facing * (fireKind === "dragon-wave" ? 1.2 : 1.12), duration: 80, yoyo: true });
+  }
+
+  throwGrenade() {
+    const now = this.time.now;
+    if (now < (this.grenadeCooldownUntil || 0) || !this.hero?.active) return;
+    this.grenadeCooldownUntil = now + 1450;
+    const x = this.hero.x + this.facing * 28;
+    const y = this.hero.y - 34;
+    const grenade = this.add.circle(x, y, 10, 0x303b4a, 1)
+      .setStrokeStyle(3, 0xffd36b, 1).setDepth(18);
+    const fuse = this.add.circle(x + 3, y - 9, 3, 0xff6b43, 1).setDepth(19);
+    this.physics.add.existing(grenade);
+    grenade.body.setCircle(10);
+    grenade.body.setAllowGravity(true);
+    grenade.body.setBounce(0.38);
+    grenade.body.setCollideWorldBounds(true);
+    grenade.body.setVelocity(this.facing * 310, -390);
+    const grenadeCollider = this.physics.add.collider(grenade, this.platforms);
+    const followFuse = this.time.addEvent({
+      delay: 16, loop: true,
+      callback: () => { if (grenade.active && fuse.active) fuse.setPosition(grenade.x + 3, grenade.y - 9); }
+    });
+    this.time.delayedCall(1050, () => {
+      followFuse?.remove(false);
+      this.physics.world.removeCollider(grenadeCollider);
+      if (!grenade.active) { if (fuse.active) fuse.destroy(); return; }
+      const blastX = grenade.x, blastY = grenade.y;
+      grenade.destroy();
+      if (fuse.active) fuse.destroy();
+      this.detonateExplosive(blastX, blastY, 112, 3);
+    });
+    this.audio?.play?.("ui");
+  }
+
+  fireAttack() {
+    this.audio?.unlock?.();
+    this.normalAttackUntil = this.time.now + 110;
+    this.normalAttackKind = "shoot";
+    this.fireSelectedWeapon();
   }
 
   update(time, delta) {
@@ -5391,7 +5408,14 @@ class ZeroGameScene extends Phaser.Scene {
         Phaser.Math.Distance.Between(this.hero.x, this.hero.y, this.treasureChest.x, this.treasureChest.y) < 58) {
       this.openTreasureChest();
     }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.cyclePower) || this.consumeMobileAction("cyclePower")) this.cyclePower();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.cycleWeapon) || this.touch.weaponCycle || this.consumeMobileAction("weaponCycle")) {
+      this.cycleWeapon();
+      this.touch.weaponCycle = false;
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.grenade) || this.touch.grenade || this.consumeMobileAction("grenade")) {
+      this.throwGrenade();
+      this.touch.grenade = false;
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.musicToggle)) this.toggleAudioChannel("music");
     if (Phaser.Input.Keyboard.JustDown(this.keys.sfxToggle)) this.toggleAudioChannel("sfx");
     if (Phaser.Input.Keyboard.JustDown(this.keys.super) || this.touch.super || this.consumeMobileAction("super")) {
@@ -5417,16 +5441,14 @@ class ZeroGameScene extends Phaser.Scene {
     const left = moveAxis < -0.16;
     const right = moveAxis > 0.16;
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.attack) || (this.touch.attack && !this.attackHeld)) {
-      this.attackHeld = true; this.attackChargeStart = time;
-    }
     const attackDown = this.keys.attack.isDown || this.touch.attack;
-    if (attackDown && this.attackHeld) {
-      this.attackCharge = Phaser.Math.Clamp(time - this.attackChargeStart, 0, 1500);
-      if (this.attackRing) this.attackRing.setScale(1 + this.attackCharge / 1500 * 0.45).setAlpha(0.65 + this.attackCharge / 1500 * 0.35);
-    } else if (this.attackHeld) {
-      this.attackHeld = false; this.fireAttack(this.attackCharge); this.attackCharge = 0;
-      if (this.attackRing) this.attackRing.setScale(1).setAlpha(0.65);
+    if (attackDown) {
+      this.attackHeld = true;
+      this.fireAttack();
+    } else {
+      this.attackHeld = false;
+      this.attackCharge = 0;
+      if (this.attackRing) this.attackRing.setScale(1).setAlpha(0);
     }
 
     const jump =
@@ -5611,17 +5633,26 @@ class ZeroGameScene extends Phaser.Scene {
         p.shoeR.x = 12 + kick * 21;
         p.shoeR.y = 35 - kick * 8;
         visual.setAngle(this.facing * -kick * 0.045);
+      } else if (this.normalAttackKind === "shoot") {
+        // Two-handed forward aiming pose while the selected gun auto-fires.
+        p.armL.rotation = -0.92;
+        p.armR.rotation = this.facing * -1.52;
+        p.handL.y = 9;
+        p.handR.y = 7;
+        p.legL.rotation = -0.08;
+        p.legR.rotation = 0.12;
+        visual.setAngle(0);
       } else {
-      // Quick straight punch with a planted rear foot and torso lean.
-      const punchProgress = Phaser.Math.Clamp((this.normalAttackUntil - time) / 190, 0, 1);
-      const punch = Math.sin((1 - punchProgress) * Math.PI);
-      p.armL.rotation = -0.78;
-      p.armR.rotation = this.facing * (-1.35 - punch * 1.05);
-      p.handL.y = 13;
-      p.handR.y = 8 - punch * 3;
-      p.legL.rotation = -0.2;
-      p.legR.rotation = 0.3;
-      visual.setAngle(this.facing * -punch * 0.055);
+        // Quick straight punch with a planted rear foot and torso lean.
+        const punchProgress = Phaser.Math.Clamp((this.normalAttackUntil - time) / 190, 0, 1);
+        const punch = Math.sin((1 - punchProgress) * Math.PI);
+        p.armL.rotation = -0.78;
+        p.armR.rotation = this.facing * (-1.35 - punch * 1.05);
+        p.handL.y = 13;
+        p.handR.y = 8 - punch * 3;
+        p.legL.rotation = -0.2;
+        p.legR.rotation = 0.3;
+        visual.setAngle(this.facing * -punch * 0.055);
       }
     } else {
       p.handR.y = 12;
@@ -6594,6 +6625,8 @@ export default function App() {
         scene.touch.special1 = false;
         scene.touch.special2 = false;
         scene.touch.special3 = false;
+        scene.touch.weaponCycle = false;
+        scene.touch.grenade = false;
         if (scene.mobileActionQueue) scene.mobileActionQueue.length = 0;
         scene.mobileJumpHeld = false;
         scene.mobileJumpPressedAt = 0;
