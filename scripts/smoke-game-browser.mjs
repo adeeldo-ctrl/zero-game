@@ -290,7 +290,9 @@ try {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const sprite = scene?.heroVisual?.getData("heroSprite");
     return scene?.hero?.body?.velocity?.y < -20 &&
-      sprite?.texture?.key === "hero-pose-ryo-jump";
+      sprite?.texture?.key === "hero-animation-ryo" &&
+      sprite?.anims?.currentAnim?.key === "hero-ryo-jump" &&
+      sprite?.anims?.isPlaying === true;
   }, undefined, { timeout: 1800 });
   await page.keyboard.up("Space");
   await delay(500);
