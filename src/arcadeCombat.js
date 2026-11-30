@@ -9,5 +9,5 @@ const WEAPON_ORDER = Object.freeze(["energy", "rifle", "shotgun", "rocket"]);
 
 export function getNextArcadeWeapon(currentWeapon) {
   const index = WEAPON_ORDER.indexOf(currentWeapon);
-  return WEAPON_ORDER[(index + 1 + WEAPON_ORDER.length) % WEAPON_ORDER.length];
+  return WEAPON_ORDER[((index < 0 ? 0 : index + 1) % WEAPON_ORDER.length)];
 }
