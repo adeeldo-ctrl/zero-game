@@ -495,20 +495,37 @@ try {
   await delay(700);
   await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    // Reset only transient campaign gates before each synthetic hit. The
+    // real 1200ms damage cooldown remains unchanged and is bypassed explicitly
+    // so this smoke test verifies each heart transition deterministically.
+    scene.stageCleared = false;
+    scene.stageTransitionActive = false;
+    scene.chanceLossInProgress = false;
+    scene.gameOver = false;
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
     scene.hero.setVelocity(0, 0);
-    scene.lastDamage = scene.time.now - 2000;
+    scene.lastDamage = -Infinity;
+    window.__ZERO_GAME_LIVES_TEST_ENEMY__.active = true;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
-    if (scene.health !== 1 || scene.chances !== 3) throw new Error("Second hit did not remove exactly one heart");
+    if (scene.health !== 1 || scene.chances !== 3) {
+      throw new Error("Second hit did not remove exactly one heart: hearts=" + scene.health +
+        ", chances=" + scene.chances + ", stageTransition=" + scene.stageTransitionActive +
+        ", chanceLock=" + scene.chanceLossInProgress + ", enemyActive=" + window.__ZERO_GAME_LIVES_TEST_ENEMY__.active);
+    }
   });
   await delay(700);
   await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    scene.stageCleared = false;
+    scene.stageTransitionActive = false;
+    scene.chanceLossInProgress = false;
+    scene.gameOver = false;
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
     scene.hero.setVelocity(0, 0);
-    scene.lastDamage = scene.time.now - 2000;
+    scene.lastDamage = -Infinity;
+    window.__ZERO_GAME_LIVES_TEST_ENEMY__.active = true;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
     if (scene.chances !== 2 || scene.health !== 3 || !scene.chanceLossInProgress) {
       throw new Error("Three lost hearts did not consume one chance and restore three hearts");
