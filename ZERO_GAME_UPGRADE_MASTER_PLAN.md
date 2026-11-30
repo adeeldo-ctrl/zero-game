@@ -1231,3 +1231,13 @@ This follow-up is now part of the active delivery scope and supersedes any older
 - **Android hang reduction:** removed unused enemy/boss still-pose sheet loading; load only the current region's enemy rigs plus the shared time-hunter rig; retain the five small boss rigs; load only the active world backdrop; release inactive region rig cache entries and atlas textures at stage-region changes; removed invisible/competing boss animation loops.
 - **Device testing:** no physical Android handset test is claimed.
 - **Delivery hold:** no APK has been built from this verified source yet. The single signed Android Release APK is now authorized; do not create a debug or intermediate APK.
+
+
+### Enemy artwork source uniqueness correction — 2026-11-30
+
+- Removed modulo-based reuse from the supplied enemy pose-strip mapping. Each of the 30 supplied enemy pose strips is assigned to one roster identity only.
+- The two remaining active identities, `astral-eclipse-summoner` and `frost-temple-breaker`, retain their own distinct original PNG-backed Rigby rigs instead of displaying another enemy's pose artwork.
+- The five bosses continue to use their five separate supplied boss pose strips.
+- Updated the Chromium smoke coverage to require 30 unique supplied enemy pose mappings, complete pose-state textures, five separate boss pose sets, and both original PNG-backed fallback rigs when region five loads.
+- No hero assets/logic, stages, controls, gameplay rules, particles, or projectiles were changed.
+- **Status:** implementation pushed to a review branch; consolidated CI is pending. No APK was built.
