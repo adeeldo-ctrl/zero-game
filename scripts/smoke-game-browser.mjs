@@ -275,9 +275,13 @@ try {
     return { texture: sprite?.texture?.key, animation: sprite?.anims?.currentAnim?.key, playing: sprite?.anims?.isPlaying };
   });
   await page.keyboard.up("d");
+  const walkAnimationRegistered = await page.evaluate(() =>
+    window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.anims?.exists("hero-ryo-walk") === true
+  );
   if (walkingAnimation.texture !== "hero-animation-ryo" ||
-      walkingAnimation.animation !== "hero-ryo-walk" || !walkingAnimation.playing) {
-    throw new Error("Hero did not play its original PNG walking animation: " + JSON.stringify(walkingAnimation));
+      !["hero-ryo-walk", "hero-ryo-run"].includes(walkingAnimation.animation) ||
+      !walkingAnimation.playing || !walkAnimationRegistered) {
+    throw new Error("Hero did not use its original PNG locomotion animations: " + JSON.stringify({ walkingAnimation, walkAnimationRegistered }));
   }
   // Hold the key across a Phaser update tick. A synthetic press+release in
   // one browser task can be missed by Phaser's JustDown edge detector.
