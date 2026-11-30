@@ -2067,20 +2067,17 @@ class ZeroGameScene extends Phaser.Scene {
     if (!approvedArt) throw new Error("Missing approved original PNG artwork for enemy " + archetypeId);
     const rigDefinition = rigRoster.enemies.find((entry) => entry.id === archetypeId);
     if (!rigDefinition) throw new Error("Missing generated character rig for " + archetypeId);
-    const enemyPoseSet = this.enemyPoseTextures?.[archetypeId];
-    const enemyRig = enemyPoseSet?.idle
-      ? this.add.image(0, -12, enemyPoseSet.idle)
-      : this.add.rigby(0, -12, `enemy-rig-${archetypeId}`, "idle");
-    if (!enemyRig?.active || (!enemyPoseSet?.idle && (!enemyRig.skeleton || typeof enemyRig.play !== "function"))) {
-      throw new Error("Enemy artwork or animation did not initialize for " + archetypeId);
+    const enemyRig = this.add.rigby(0, -12, `enemy-rig-${archetypeId}`, "idle");
+    if (!enemyRig?.active || !enemyRig.skeleton || typeof enemyRig.play !== "function") {
+      throw new Error("PNG-backed enemy rig or animation did not initialize for " + archetypeId);
     }
-    // The parent container applies REGULAR_ENEMY_VISUAL_SCALE once. The
-    // cropped 160px source poses are enlarged here to keep enemy silhouettes readable.
-    const enemyBaseScale = (enemyPoseSet?.idle ? (isHeavy ? 1.5 : 1.4) : (isHeavy ? 1.08 : 1.0)) * 0.5;
+    // Keep each original PNG character's authored proportions. The parent
+    // container applies REGULAR_ENEMY_VISUAL_SCALE exactly once.
+    const enemyBaseScale = (isHeavy ? 1.08 : 1.0) * 0.5;
     enemyRig.setScale(enemyBaseScale);
     enemyRig.setData("baseVisualScale", enemyBaseScale);
-    enemyRig.setData("rigbySkeleton", !enemyPoseSet?.idle);
-    enemyRig.setData("poseSheetSprite", !!enemyPoseSet?.idle);
+    enemyRig.setData("rigbySkeleton", true);
+    enemyRig.setData("poseSheetSprite", false);
     enemyRig.setData("rigbyCurrentClip", "idle");
     c.add(enemyRig);
     c.setData("approvedArtSprite", enemyRig);
