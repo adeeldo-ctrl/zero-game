@@ -20,6 +20,7 @@ on:
   push:
     branches:
       - main
+      - feature/metal-slug-combat-verified
     paths:
       - ".github/workflows/zero-game-ci.yml"
       - ".github/workflows/zero-game-android.yml"
