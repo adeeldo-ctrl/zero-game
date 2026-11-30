@@ -66,6 +66,7 @@ import { getBossPhase, isValidJumpStomp } from "./combatRules";
 import { getBossAttendantWaveSize, BOSS_ATTENDANT_MAX_ACTIVE, getBossSignatureProfile } from "./bossEncounterRules";
 import { canKickElementBall, canRollingBallHitTarget, isRollingBallOutOfBounds, calculateRollingBallMotion } from "./snowballRules";
 import { getEnemyMovementSpeed, getSnowballPowerTier, REGULAR_ENEMY_VISUAL_SCALE } from "./enemyRules";
+import { ARCADE_WEAPONS, getNextArcadeWeapon } from "./arcadeCombat";
 import { MOBILE_ACTION_BUTTONS, enqueueMobileAction, consumeMobileAction } from "./mobileActionQueue";
 import "./App.css";
 
@@ -411,6 +412,9 @@ class ZeroGameScene extends Phaser.Scene {
     this.attackHeld = false;
     this.attackChargeStart = 0;
     this.attackCharge = 0;
+    this.selectedWeapon = "energy";
+    this.nextWeaponFireAt = 0;
+    this.grenadeCooldownUntil = 0;
     this.superReadyAt = 0;
     this.jumpFlipDirection = 1;
     this.jumpStartedAt = 0;
@@ -524,6 +528,8 @@ class ZeroGameScene extends Phaser.Scene {
       attack: Phaser.Input.Keyboard.KeyCodes.X,
       super: Phaser.Input.Keyboard.KeyCodes.Z,
       cyclePower: Phaser.Input.Keyboard.KeyCodes.C,
+      cycleWeapon: Phaser.Input.Keyboard.KeyCodes.Q,
+      grenade: Phaser.Input.Keyboard.KeyCodes.G,
       special1: Phaser.Input.Keyboard.KeyCodes.ONE,
       special2: Phaser.Input.Keyboard.KeyCodes.TWO,
       special3: Phaser.Input.Keyboard.KeyCodes.THREE,
@@ -2409,6 +2415,8 @@ class ZeroGameScene extends Phaser.Scene {
     }).setDepth(21);
 
     this.powerLabel = this.add.text(640, 19, "POWER: FIRE • P1/20 [C]", { fontSize: "13px", color: "#ffb45e", fontStyle: "bold" }).setDepth(21);
+    this.weaponLabel = this.add.text(480, 62, "WEAPON: ENERGY [Q]", { fontSize: "11px", color: "#ffd36b", fontStyle: "bold" }).setOrigin(0.5, 0).setDepth(22).setInteractive({ useHandCursor: true });
+    this.weaponLabel.on("pointerdown", () => this.cycleWeapon());
     this.enemyLabel = this.add.text(
       390, 19, `ENEMIES: 0/${this.stageEnemyCount}`, {
         fontSize: "18px",
@@ -2575,6 +2583,9 @@ class ZeroGameScene extends Phaser.Scene {
       .setStrokeStyle(4, 0xffffff).setDepth(30);
     this.mobileControlDecorations = [this.joystickBase, joystickInner, this.joystickKnob];
     this.mobileControlVisuals = new Map();
+    // Weapon selection and grenade controls are added without moving existing actions.
+    this.createControl(470, 340, "GUN", "weaponCycle");
+    this.createControl(470, 448, "BOMB", "grenade");
     // All three EXTRA moves remain visible; the same layout also drives hit testing.
     MOBILE_ACTION_BUTTONS.forEach(({ x, y, label, action }) => {
       this.createControl(x, y, label, action);
@@ -2599,9 +2610,9 @@ class ZeroGameScene extends Phaser.Scene {
   }
 
   createControl(x, y, label, action) {
-    const accents = { attack: 0xffa33c, super: 0xffd36b, jump: 0x75eaff, special1: 0xff8b5e, special2: 0x72e0ff, special3: 0xc69bff, cyclePower: 0x9cebdc };
+    const accents = { attack: 0xffa33c, super: 0xffd36b, jump: 0x75eaff, special1: 0xff8b5e, special2: 0x72e0ff, special3: 0xc69bff, cyclePower: 0x9cebdc, weaponCycle: 0xffd36b, grenade: 0xff855e };
     const accent = accents[action] || 0x75eaff;
-    const baseFill = action === "attack" ? 0x9b451f : (action.startsWith("special") || action === "cyclePower") ? 0x263c72 : 0x176184;
+    const baseFill = action === "attack" ? 0x9b451f : (action.startsWith("special") || action === "cyclePower" || action === "weaponCycle" || action === "grenade") ? 0x263c72 : 0x176184;
     const glow = this.add.circle(x, y, (action.startsWith("special") || action === "cyclePower") ? 45 : 54, accent, 0.12).setDepth(28);
     const ring = this.add.circle(x, y, 49, 0x000000, 0)
       .setStrokeStyle(4, accent, 0.72).setDepth(29);
@@ -3351,17 +3362,29 @@ class ZeroGameScene extends Phaser.Scene {
     this.spawnElementParticles(enemy.x, enemy.y - 10, projectilePower, 18, 1.1);
     const superHit = !!projectile.getData("superAttack");
     const specialHit = !!projectile.getData("specialAttack");
+    const weaponDamage = Math.max(1, Number(projectile.getData("weaponDamage")) || 1);
+    const explosiveRadius = Math.max(0, Number(projectile.getData("explosiveRadius")) || 0);
+    const salvoId = projectile.getData("salvoId");
+    const impactX = projectile.x, impactY = projectile.y;
+    if (salvoId && enemy.getData("lastShotgunSalvo") === salvoId) {
+      if (glow?.active) glow.destroy();
+      if (trail?.active) trail.destroy();
+      projectile.destroy();
+      return;
+    }
+    if (salvoId) enemy.setData("lastShotgunSalvo", salvoId);
     const glow = projectile.getData("glow");
     const trail = projectile.getData("trail");
     if (glow && glow.active) glow.destroy();
     if (trail && trail.active) trail.destroy();
     projectile.destroy();
+    if (explosiveRadius > 0) this.detonateExplosive(impactX, impactY, explosiveRadius, Math.max(1, weaponDamage - 1), enemy);
 
     if (enemy.getData("isBoss")) {
-      this.hitBoss(enemy, superHit ? 4 : specialHit ? 3 : 1);
+      this.hitBoss(enemy, superHit ? 4 : specialHit ? 3 : weaponDamage);
       return;
     }
-    const hits = (enemy.getData("hitCount") || 0) + (superHit || specialHit ? 2 : 1);
+    const hits = (enemy.getData("hitCount") || 0) + (superHit || specialHit ? 2 : weaponDamage);
     enemy.setData("hitCount", hits);
     this.addScore(100);
     const visual = enemy.getData("visual");
@@ -5267,6 +5290,109 @@ class ZeroGameScene extends Phaser.Scene {
     });
   }
 
+  cycleWeapon() {
+    this.selectedWeapon = getNextArcadeWeapon(this.selectedWeapon);
+    const weapon = ARCADE_WEAPONS[this.selectedWeapon];
+    if (this.weaponLabel?.active) this.weaponLabel.setText(`WEAPON: ${weapon.label} [Q]`);
+    if (this.statusLabel?.active) this.statusLabel.setText(`${weapon.label} EQUIPPED`).setColor("#ffd36b");
+    this.audio?.play?.("ui");
+  }
+
+  fireSelectedWeapon(charge = 0) {
+    const weapon = ARCADE_WEAPONS[this.selectedWeapon] || ARCADE_WEAPONS.rifle;
+    const now = this.time.now;
+    if (now < (this.nextWeaponFireAt || 0)) return;
+    this.nextWeaponFireAt = now + weapon.cooldown;
+    const muzzleX = this.hero.x + this.facing * 42;
+    const muzzleY = this.hero.y - 12;
+    const strength = Phaser.Math.Clamp(charge / 1500, 0, 1);
+    const salvoId = weapon.id === "shotgun" ? now : null;
+    weapon.spread.forEach((spreadAngle) => {
+      const projectile = this.projectiles.create(muzzleX, muzzleY, "shot-fire");
+      projectile.setTint(weapon.tint).setScale(weapon.scale + strength * 0.25).setDepth(17);
+      projectile.body.setAllowGravity(false);
+      projectile.body.setSize(weapon.id === "rocket" ? 28 : 14, weapon.id === "rocket" ? 18 : 9);
+      const angle = spreadAngle * this.facing;
+      projectile.body.setVelocity(
+        Math.cos(angle) * this.facing * weapon.speed,
+        Math.sin(angle) * weapon.speed
+      );
+      projectile.setData("powerType", this.powerType);
+      projectile.setData("weaponDamage", weapon.damage);
+      if (salvoId) projectile.setData("salvoId", salvoId);
+      if (weapon.explosiveRadius) projectile.setData("explosiveRadius", weapon.explosiveRadius);
+      const glow = this.add.circle(muzzleX, muzzleY, weapon.id === "rocket" ? 22 : 11, weapon.tint, 0.42).setDepth(16);
+      projectile.setData("glow", glow);
+      const trail = this.add.circle(muzzleX - this.facing * 15, muzzleY, weapon.id === "rocket" ? 12 : 5, weapon.tint, 0.75).setDepth(15);
+      projectile.setData("trail", trail);
+      this.spawnElementParticles(muzzleX, muzzleY, this.powerType, weapon.id === "shotgun" ? 5 : 9, 0.72, "weapon-muzzle");
+      this.tweens.add({ targets: projectile, angle: this.facing * 360, duration: weapon.id === "rocket" ? 420 : 180, repeat: -1 });
+      this.time.delayedCall(weapon.lifetime, () => {
+        if (projectile.active) projectile.destroy();
+        if (glow.active) glow.destroy();
+        if (trail.active) trail.destroy();
+      });
+    });
+    this.audio?.play?.("element-fire");
+    this.tweens.add({ targets: this.heroVisual, scaleX: this.facing * 1.1, duration: 65, yoyo: true });
+  }
+
+  detonateExplosive(x, y, radius, damage, directTarget = null) {
+    const blast = this.add.circle(x, y, 18, 0xff8a35, 0.48)
+      .setStrokeStyle(5, 0xffe29a, 0.98).setDepth(27);
+    this.tweens.add({
+      targets: blast, scale: Math.max(1.5, radius / 18), alpha: 0,
+      duration: 300, ease: "Cubic.easeOut", onComplete: () => blast.destroy()
+    });
+    this.spawnElementParticles(x, y, "fire", 34, 1.5, "explosion");
+    this.cameras.main.shake(125, 0.0045);
+    this.audio?.play?.("ballImpact");
+    this.enemies.getChildren().forEach((target) => {
+      if (!target.active || target === directTarget || target.getData("isBoss") ||
+          Phaser.Math.Distance.Between(x, y, target.x, target.y) > radius) return;
+      const splash = this.projectiles.create(target.x, target.y, "shot-fire");
+      splash.setData("powerType", "fire");
+      splash.setData("weaponDamage", damage);
+      this.hitEnemy(splash, target);
+    });
+    const boss = this.boss;
+    if (boss?.active && boss !== directTarget &&
+        Phaser.Math.Distance.Between(x, y, boss.x, boss.y) <= radius) {
+      this.hitBoss(boss, damage);
+    }
+  }
+
+  throwGrenade() {
+    const now = this.time.now;
+    if (now < (this.grenadeCooldownUntil || 0) || !this.hero?.active) return;
+    this.grenadeCooldownUntil = now + 1450;
+    const x = this.hero.x + this.facing * 28;
+    const y = this.hero.y - 34;
+    const grenade = this.add.circle(x, y, 10, 0x303b4a, 1)
+      .setStrokeStyle(3, 0xffd36b, 1).setDepth(18);
+    const fuse = this.add.circle(x + 3, y - 9, 3, 0xff6b43, 1).setDepth(19);
+    this.physics.add.existing(grenade);
+    grenade.body.setCircle(10);
+    grenade.body.setAllowGravity(true);
+    grenade.body.setBounce(0.38);
+    grenade.body.setCollideWorldBounds(true);
+    grenade.body.setVelocity(this.facing * 310, -390);
+    this.physics.add.collider(grenade, this.platforms);
+    const followFuse = this.time.addEvent({
+      delay: 16, loop: true,
+      callback: () => { if (grenade.active && fuse.active) fuse.setPosition(grenade.x + 3, grenade.y - 9); }
+    });
+    this.time.delayedCall(1050, () => {
+      if (followFuse?.getProgress) followFuse.remove();
+      if (!grenade.active) { if (fuse.active) fuse.destroy(); return; }
+      const blastX = grenade.x, blastY = grenade.y;
+      grenade.destroy();
+      if (fuse.active) fuse.destroy();
+      this.detonateExplosive(blastX, blastY, 112, 3);
+    });
+    this.audio?.play?.("ui");
+  }
+
   fireAttack(charge = 0) {
     const now = this.time.now;
     if (now - this.lastAttack < 170) return;
@@ -5298,6 +5424,10 @@ class ZeroGameScene extends Phaser.Scene {
       const impact = this.add.circle(meleeTarget.x, meleeTarget.y - 12, combo === 2 ? 26 : 18,
         combo === 2 ? 0xffc766 : 0xffffff, 0.82).setDepth(25);
       this.tweens.add({ targets: impact, scale: 2.4, alpha: 0, duration: 180, onComplete: () => impact.destroy() });
+    }
+    if (this.selectedWeapon !== "energy") {
+      this.fireSelectedWeapon(charge);
+      return;
     }
     const power = this.getPowerPalette();
     const strength = Phaser.Math.Clamp(charge / 1500, 0, 1);
@@ -5392,6 +5522,8 @@ class ZeroGameScene extends Phaser.Scene {
       this.openTreasureChest();
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.cyclePower) || this.consumeMobileAction("cyclePower")) this.cyclePower();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.cycleWeapon) || this.consumeMobileAction("weaponCycle")) this.cycleWeapon();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.grenade) || this.consumeMobileAction("grenade")) this.throwGrenade();
     if (Phaser.Input.Keyboard.JustDown(this.keys.musicToggle)) this.toggleAudioChannel("music");
     if (Phaser.Input.Keyboard.JustDown(this.keys.sfxToggle)) this.toggleAudioChannel("sfx");
     if (Phaser.Input.Keyboard.JustDown(this.keys.super) || this.touch.super || this.consumeMobileAction("super")) {
