@@ -46,35 +46,19 @@ try {
   }
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.sys.isActive() &&
-      Object.keys(scene.heroPoseTextures || {}).length === 4 &&
-      Object.keys(scene.enemyPoseTextures || {}).length === 30 &&
-      Object.keys(scene.bossPoseTextures || {}).length === 5;
+    return scene?.sys.isActive() && Object.keys(scene.heroPoseTextures || {}).length === 4;
   }, undefined, { timeout: 15000 });
-  const poseAudit = await page.evaluate((enemyIds) => {
-    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    const heroStates = Object.values(scene?.heroPoseTextures || {});
-    const enemyPoses = scene?.enemyPoseTextures || {};
-    const enemySources = Object.values(scene?.enemyPoseSourceMap || {});
+  const heroPoseAudit = await page.evaluate(() => {
+    const heroStates = Object.values(window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.heroPoseTextures || {});
     return {
       heroes: heroStates.length,
-      heroStatesComplete: heroStates.every((poses) => ["idle", "walk", "jump", "attack", "sit"].every((state) => !!poses[state])),
-      enemies: Object.keys(enemyPoses).length,
-      enemySourcesUnique: enemySources.length === 30 && enemySources.every(Boolean) &&
-        new Set(enemySources).size === enemySources.length,
-      unmappedEnemyIds: enemyIds.filter((id) => !enemyPoses[id]),
-      enemyStatesComplete: Object.values(enemyPoses).every((poses) =>
-        ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
-      bosses: Object.keys(scene?.bossPoseTextures || {}).length,
-      bossStatesComplete: Object.values(scene?.bossPoseTextures || {}).every((poses) =>
-        ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
+      heroStatesComplete: heroStates.every((poses) =>
+        ["idle", "walk", "jump", "attack", "sit"].every((state) => !!poses[state])
+      ),
     };
-  }, PREMIUM_ENEMY_ARCHETYPES.map(({ id }) => id));
-  if (poseAudit.heroes !== 4 || !poseAudit.heroStatesComplete ||
-      poseAudit.enemies !== 30 || !poseAudit.enemySourcesUnique ||
-      poseAudit.unmappedEnemyIds.sort().join(",") !== "astral-eclipse-summoner,frost-temple-breaker" ||
-      !poseAudit.enemyStatesComplete || poseAudit.bosses !== 5 || !poseAudit.bossStatesComplete) {
-    throw new Error("Supplied hero/enemy/boss pose artwork did not load completely: " + JSON.stringify(poseAudit));
+  });
+  if (heroPoseAudit.heroes !== 4 || !heroPoseAudit.heroStatesComplete) {
+    throw new Error("Existing hero preview poses did not load: " + JSON.stringify(heroPoseAudit));
   }
 
   const characterIds = [
@@ -85,33 +69,33 @@ try {
     ...getPremiumEnemyRegion(1).enemies.map(({ id }) => id),
     "void-licorice-sniper",
   ])];
+  const activeBossIds = PREMIUM_BOSSES.map(({ id }) => id);
   if (characterIds.length !== 37 || new Set(characterIds).size !== 37) {
-    throw new Error("Expected 32 enemy rigs and five boss rigs in the full roster");
+    throw new Error("Expected 32 unique enemy rigs and five unique boss rigs");
   }
-  await page.waitForFunction((ids) => {
+  await page.waitForFunction(({ enemyIds, bossIds }) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const cache = scene?.cache?.custom?.rigby2d;
-    return scene?.sys.isActive() && scene.activeEnemyIds?.length === ids.length &&
-      ids.every((id) => !!cache?.get(`enemy-rig-${id}`));
-  }, activeEnemyIds, { timeout: 15000 });
-  const rigAudit = await page.evaluate((ids) => {
-    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    const cache = scene?.cache?.custom?.rigby2d;
+    return scene?.sys.isActive() && scene.activeEnemyIds?.length === enemyIds.length &&
+      enemyIds.every((id) => !!cache?.get(`enemy-rig-${id}`)?.skeleton) &&
+      bossIds.every((id) => !!cache?.get(`boss-rig-${id}`)?.skeleton);
+  }, { enemyIds: activeEnemyIds, bossIds: activeBossIds }, { timeout: 15000 });
+  const rigAudit = await page.evaluate(({ enemyIds, bossIds }) => {
+    const cache = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.cache?.custom?.rigby2d;
     const missing = [];
     const missingClips = [];
     const invalidMeshes = [];
-    for (const id of ids) {
-      const isBoss = ids.indexOf(id) >= 32;
+    const inspectRig = (id, isBoss) => {
       const key = isBoss ? `boss-rig-${id}` : `enemy-rig-${id}`;
       const data = cache?.get(key);
       if (!data?.skeleton) {
         missing.push(key);
-        continue;
+        return;
       }
       const clips = data.skeleton.animations.map((animation) => animation.name);
       const required = isBoss
-        ? ["entrance", "idle", "locomotion", "jump", "fall", "land", "hit", "phase-change", "defeat", "signature"]
-        : ["idle", "locomotion", "jump", "fall", "land", "hit", "defeat",
+        ? ["entrance", "idle", "attack", "locomotion", "jump", "fall", "land", "hit", "phase-change", "defeat", "signature"]
+        : ["idle", "attack", "locomotion", "jump", "fall", "land", "hit", "defeat",
           "idle-phone", "idle-scratch", "idle-comb", "idle-look-around", "idle-groom"];
       for (const clip of required) if (!clips.includes(clip)) missingClips.push(key + ":" + clip);
       if (!isBoss) {
@@ -132,11 +116,13 @@ try {
       if (!meshes.some((mesh) => Array.isArray(mesh.weights) && mesh.weights.length > 0)) {
         invalidMeshes.push(key);
       }
-    }
+    };
+    enemyIds.forEach((id) => inspectRig(id, false));
+    bossIds.forEach((id) => inspectRig(id, true));
     return { missing, missingClips, invalidMeshes };
-  }, activeEnemyIds);
+  }, { enemyIds: activeEnemyIds, bossIds: activeBossIds });
   if (rigAudit.missing.length || rigAudit.missingClips.length || rigAudit.invalidMeshes.length) {
-    throw new Error("Rigby2D roster integration failed: " + JSON.stringify(rigAudit));
+    throw new Error("PNG-backed Rigby2D character integration failed: " + JSON.stringify(rigAudit));
   }
 
   const ambientAwareness = await page.evaluate(() => {
