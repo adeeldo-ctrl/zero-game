@@ -3363,6 +3363,8 @@ class ZeroGameScene extends Phaser.Scene {
     const explosiveRadius = Math.max(0, Number(projectile.getData("explosiveRadius")) || 0);
     const salvoId = projectile.getData("salvoId");
     const impactX = projectile.x, impactY = projectile.y;
+    const glow = projectile.getData("glow");
+    const trail = projectile.getData("trail");
     if (salvoId && enemy.getData("lastShotgunSalvo") === salvoId) {
       if (glow?.active) glow.destroy();
       if (trail?.active) trail.destroy();
@@ -3370,8 +3372,6 @@ class ZeroGameScene extends Phaser.Scene {
       return;
     }
     if (salvoId) enemy.setData("lastShotgunSalvo", salvoId);
-    const glow = projectile.getData("glow");
-    const trail = projectile.getData("trail");
     if (glow && glow.active) glow.destroy();
     if (trail && trail.active) trail.destroy();
     projectile.destroy();
@@ -5519,8 +5519,14 @@ class ZeroGameScene extends Phaser.Scene {
       this.openTreasureChest();
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.cyclePower) || this.consumeMobileAction("cyclePower")) this.cyclePower();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.cycleWeapon) || this.consumeMobileAction("weaponCycle")) this.cycleWeapon();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.grenade) || this.consumeMobileAction("grenade")) this.throwGrenade();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.cycleWeapon) || this.touch.weaponCycle || this.consumeMobileAction("weaponCycle")) {
+      this.cycleWeapon();
+      this.touch.weaponCycle = false;
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.grenade) || this.touch.grenade || this.consumeMobileAction("grenade")) {
+      this.throwGrenade();
+      this.touch.grenade = false;
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.musicToggle)) this.toggleAudioChannel("music");
     if (Phaser.Input.Keyboard.JustDown(this.keys.sfxToggle)) this.toggleAudioChannel("sfx");
     if (Phaser.Input.Keyboard.JustDown(this.keys.super) || this.touch.super || this.consumeMobileAction("super")) {
@@ -6723,6 +6729,8 @@ export default function App() {
         scene.touch.special1 = false;
         scene.touch.special2 = false;
         scene.touch.special3 = false;
+        scene.touch.weaponCycle = false;
+        scene.touch.grenade = false;
         if (scene.mobileActionQueue) scene.mobileActionQueue.length = 0;
         scene.mobileJumpHeld = false;
         scene.mobileJumpPressedAt = 0;
