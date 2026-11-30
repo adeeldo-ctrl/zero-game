@@ -5374,13 +5374,14 @@ class ZeroGameScene extends Phaser.Scene {
     grenade.body.setBounce(0.38);
     grenade.body.setCollideWorldBounds(true);
     grenade.body.setVelocity(this.facing * 310, -390);
-    this.physics.add.collider(grenade, this.platforms);
+    const grenadeCollider = this.physics.add.collider(grenade, this.platforms);
     const followFuse = this.time.addEvent({
       delay: 16, loop: true,
       callback: () => { if (grenade.active && fuse.active) fuse.setPosition(grenade.x + 3, grenade.y - 9); }
     });
     this.time.delayedCall(1050, () => {
       followFuse?.remove(false);
+      this.physics.world.removeCollider(grenadeCollider);
       if (!grenade.active) { if (fuse.active) fuse.destroy(); return; }
       const blastX = grenade.x, blastY = grenade.y;
       grenade.destroy();
