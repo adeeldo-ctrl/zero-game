@@ -42,10 +42,14 @@ const HERO_POSE_SHEETS = [
   { id: "volt", source: heroPoseFiles["../new heros orignal/hero (4).jpg"], columns: 5, rows: 1 },
 ];
 const enemyPoseEntries = orderedPoseAssets(enemyPoseFiles);
+// The 30 supplied enemy pose strips are each assigned once, in roster order.
+ // Do not wrap with modulo: the final two roster identities keep their own
+ // distinct original PNG-backed Rigby rigs instead of reusing another enemy's art.
 const ENEMY_POSE_SHEETS = rigRoster.enemies
+  .slice(0, enemyPoseEntries.length)
   .map((enemy, index) => ({
     id: enemy.id,
-    source: enemyPoseEntries[index % enemyPoseEntries.length]?.[1],
+    source: enemyPoseEntries[index]?.[1],
     columns: 4,
     rows: 1,
   }))

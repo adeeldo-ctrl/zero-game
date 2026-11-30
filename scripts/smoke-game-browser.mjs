@@ -48,25 +48,30 @@ try {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.sys.isActive() &&
       Object.keys(scene.heroPoseTextures || {}).length === 4 &&
-      Object.keys(scene.enemyPoseTextures || {}).length === 32 &&
+      Object.keys(scene.enemyPoseTextures || {}).length === 30 &&
       Object.keys(scene.bossPoseTextures || {}).length === 5;
   }, undefined, { timeout: 15000 });
-  const poseAudit = await page.evaluate(() => {
+  const poseAudit = await page.evaluate((enemyIds) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const heroStates = Object.values(scene?.heroPoseTextures || {});
+    const enemyPoses = scene?.enemyPoseTextures || {};
+    const enemySources = Object.values(enemyPoses).map((poses) => poses.idle);
     return {
       heroes: heroStates.length,
       heroStatesComplete: heroStates.every((poses) => ["idle", "walk", "jump", "attack", "sit"].every((state) => !!poses[state])),
-      enemies: Object.keys(scene?.enemyPoseTextures || {}).length,
-      enemyStatesComplete: Object.values(scene?.enemyPoseTextures || {}).every((poses) =>
+      enemies: Object.keys(enemyPoses).length,
+      enemySourcesUnique: new Set(enemySources).size === enemySources.length,
+      unmappedEnemyIds: enemyIds.filter((id) => !enemyPoses[id]),
+      enemyStatesComplete: Object.values(enemyPoses).every((poses) =>
         ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
       bosses: Object.keys(scene?.bossPoseTextures || {}).length,
       bossStatesComplete: Object.values(scene?.bossPoseTextures || {}).every((poses) =>
         ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
     };
-  });
+  }, PREMIUM_ENEMY_ARCHETYPES.map(({ id }) => id));
   if (poseAudit.heroes !== 4 || !poseAudit.heroStatesComplete ||
-      poseAudit.enemies !== 32 || !poseAudit.enemyStatesComplete ||
+      poseAudit.enemies !== 30 || !poseAudit.enemySourcesUnique ||
+      poseAudit.unmappedEnemyIds.length !== 2 || !poseAudit.enemyStatesComplete ||
       poseAudit.bosses !== 5 || !poseAudit.bossStatesComplete) {
     throw new Error("Supplied hero/enemy/boss pose artwork did not load completely: " + JSON.stringify(poseAudit));
   }
@@ -1035,8 +1040,15 @@ try {
           element: enemy.getData("enemyPowerType"),
           visualElement: enemy.getData("visual")?.getData("elementId"),
           poseSheet: enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
+          rigbySkeleton: enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
+          animatedVisual: enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite") === true ||
+            enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
         })),
         bossPoseSheet: scene.bossVisual?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
+        pngRigFallbacks: ["astral-eclipse-summoner", "frost-temple-breaker"].map((id) => {
+          const rig = scene.cache?.custom?.rigby2d?.get(`enemy-rig-${id}`);
+          return { id, loaded: !!rig?.skeleton, poseStrip: !!scene.enemyPoseTextures?.[id] };
+        }),
         heroId: scene.selectedHero?.id,
         chances: scene.chances,
         hearts: scene.health,
@@ -1066,8 +1078,14 @@ try {
     if (stageState.bossStage && stageState.enemies.length !== 0) {
       throw new Error(`Boss stage ${nextStage} must not spawn regular enemies`);
     }
-    if (stageState.enemies.some((enemy) => !enemy.poseSheet) || (stageState.bossStage && !stageState.bossPoseSheet)) {
-      throw new Error(`Stage ${nextStage} did not render active characters from the supplied pose artwork`);
+    if (stageState.enemies.some((enemy) => !enemy.animatedVisual) || (stageState.bossStage && !stageState.bossPoseSheet)) {
+      throw new Error(`Stage ${nextStage} did not render active characters from supplied pose art or their original PNG rigs`);
+    }
+    if (nextStage === 41 && stageState.pngRigFallbacks.some((entry) =>
+      !entry.loaded || entry.poseStrip
+    )) {
+      throw new Error("The two enemies without supplied pose strips must use their own PNG-backed rigs: " +
+        JSON.stringify(stageState.pngRigFallbacks));
     }
     if (stageState.bossStage) {
       await page.waitForFunction(() => {
