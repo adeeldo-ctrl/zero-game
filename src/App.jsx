@@ -2533,6 +2533,14 @@ class ZeroGameScene extends Phaser.Scene {
       this.cyclePower();
       return;
     }
+    if (action === "weaponCycle") {
+      this.cycleWeapon();
+      return;
+    }
+    if (action === "grenade") {
+      this.throwGrenade();
+      return;
+    }
     this.touch[action] = true;
   }
 
