@@ -22,6 +22,7 @@ on:
     branches:
       - main
       - feature/metal-slug-combat-verified
+      - fix/restore-original-png-hero-walk-v2
     paths:
       - ".github/workflows/zero-game-ci.yml"
       - ".github/workflows/zero-game-android.yml"
