@@ -218,8 +218,21 @@ try {
 
   // Enter the campaign, choose one hero, and exercise live gameplay inputs.
   await page.mouse.click(480, 502);
-  await delay(450);
-  await page.mouse.click(132, 468);
+  // Campaign startup restarts the Phaser scene before rendering hero selection.
+  // Wait for the real SELECT HERO hit target instead of racing a fixed delay.
+  await page.waitForFunction(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    return scene?.sys.isActive() && scene.menuObjects?.some((item) =>
+      item.active && item.type === "Text" && item.text === "SELECT HERO"
+    );
+  }, undefined, { timeout: 10000 });
+  const heroSelectPoint = await page.evaluate(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    const target = scene.menuObjects.find((item) => item.active && item.type === "Text" && item.text === "SELECT HERO");
+    const bounds = target.getBounds();
+    return { x: bounds.centerX, y: bounds.centerY };
+  });
+  await page.mouse.click(heroSelectPoint.x, heroSelectPoint.y);
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.campaignActive && scene.heroSelectionLocked && scene.chances === 3 &&
