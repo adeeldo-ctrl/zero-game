@@ -3417,8 +3417,7 @@ class ZeroGameScene extends Phaser.Scene {
       }
       return;
     }
-
-    enemy.setData("defeatCounted", true);
+    if (!this.recordEnemyDefeat(enemy)) return;
     this.audio?.play?.("defeat");
     const defeatVisual = this.playEnemyReactionAnimation(enemy, "defeat");
     if (defeatVisual?.active) {
@@ -3432,7 +3431,6 @@ class ZeroGameScene extends Phaser.Scene {
     }
     this.dropReward(enemy.x, enemy.y);
     this.addScore(500);
-    this.recordEnemyDefeat(enemy);
     this.time.delayedCall(270, () => { if (enemy.active) enemy.destroy(); });
     if (this.statusLabel?.active) this.statusLabel.setText("ENEMY DEFEATED!").setColor("#62ffb4");
   }
