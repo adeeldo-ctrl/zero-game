@@ -17,8 +17,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "ZERO_GAME_UPGRADE_MASTER_PLAN.md"
-  # Keep manual verification available and run after source changes land on main.
-  workflow_dispatch:
+  # Run on main and on the Metal Slug feature branch.
   push:
     branches:
       - main
