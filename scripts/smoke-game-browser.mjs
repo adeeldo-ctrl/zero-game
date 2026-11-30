@@ -340,20 +340,20 @@ try {
       }, { type: expectedType, count: previousCount }, { timeout: 1500 });
     }
   }
-  // POWER remains separate from the three EXTRA special-move buttons.
-  const initialPower = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.powerType);
-  await page.mouse.click(880, 340);
+  // GUN remains a dedicated control and cycles the equipped arcade weapon.
+  const initialWeapon = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.selectedWeapon);
+  await page.mouse.click(470, 260);
   await page.waitForFunction((previous) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.powerType !== previous;
-  }, initialPower, { timeout: 1500 });
-  const powerAfterOnePress = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.powerType);
-  if (!powerAfterOnePress || powerAfterOnePress === initialPower) throw new Error("POWER button did not advance the selected element");
-  await page.mouse.click(880, 340);
+    return scene?.selectedWeapon !== previous;
+  }, initialWeapon, { timeout: 1500 });
+  const weaponAfterOnePress = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.selectedWeapon);
+  if (!weaponAfterOnePress || weaponAfterOnePress === initialWeapon) throw new Error("GUN button did not cycle the equipped weapon");
+  await page.mouse.click(470, 260);
   await page.waitForFunction((previous) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.powerType !== previous;
-  }, powerAfterOnePress, { timeout: 1500 });
+    return scene?.selectedWeapon !== previous;
+  }, weaponAfterOnePress, { timeout: 1500 });
 
   // Verify every equipped special move damages a live enemy through the real Phaser scene.
   await page.evaluate((archetypeId) => {
