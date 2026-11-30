@@ -3,6 +3,19 @@ name: ZERO GAME Continuous Checks
 on:
   # Run one consolidated verification when the final source/verification configuration changes.
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/zero-game-ci.yml"
+      - ".github/workflows/zero-game-android.yml"
+      - "ZERO_GAME_FINAL_DELIVERY_LOCK.md"
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "ZERO_GAME_UPGRADE_MASTER_PLAN.md"
   push:
     branches:
       - main
@@ -16,7 +29,6 @@ on:
       - "package.json"
       - "package-lock.json"
       - "ZERO_GAME_UPGRADE_MASTER_PLAN.md"
-      - "ZERO_GAME_FINAL_DELIVERY_LOCK.md"
 
 permissions:
   contents: read
