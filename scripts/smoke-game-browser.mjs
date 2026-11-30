@@ -232,23 +232,35 @@ try {
   }, undefined, { timeout: 5000 });
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.enemies?.getChildren().some((enemy) =>
-      enemy.active && !enemy.getData("isBoss") && enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite")
-    );
+    return scene?.enemies?.getChildren().some((enemy) => {
+      const sprite = enemy.getData("visual")?.getData("authoredSprite");
+      return enemy.active && !enemy.getData("isBoss") &&
+        sprite?.getData("rigbySkeleton") === true && !!sprite.skeleton;
+    });
   }, undefined, { timeout: 7000 });
-  const enemyPoseMotion = await page.evaluate(() => {
+  const enemyRigMotion = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    const enemy = scene.enemies.getChildren().find((entry) => entry.active && !entry.getData("isBoss"));
+    const enemy = scene.enemies.getChildren().find((entry) => {
+      const sprite = entry.getData("visual")?.getData("authoredSprite");
+      return entry.active && !entry.getData("isBoss") && sprite?.getData("rigbySkeleton") === true;
+    });
     const sprite = enemy?.getData("visual")?.getData("authoredSprite");
-    if (!sprite?.getData("poseSheetSprite")) throw new Error("No supplied enemy pose sprite is active");
-    scene.playEnemyReactionAnimation(enemy, "move");
-    const walking = sprite.texture.key;
-    scene.playEnemyReactionAnimation(enemy, "attack");
-    const attacking = sprite.texture.key;
-    return { walking, attacking };
+    const bones = Array.isArray(sprite?.skeleton?.bones)
+      ? sprite.skeleton.bones
+      : Object.values(sprite?.skeleton?.bones || {});
+    if (!sprite?.skeleton || bones.length < 2) {
+      throw new Error("Live enemy is missing its articulated PNG skeleton");
+    }
+    const clips = [];
+    for (const state of ["move", "jump", "attack", "hit"]) {
+      scene.playEnemyReactionAnimation(enemy, state);
+      clips.push(sprite.getData("rigbyCurrentClip"));
+    }
+    return { boneCount: bones.length, clips };
   });
-  if (!enemyPoseMotion.walking.endsWith("-walk") || !enemyPoseMotion.attacking.endsWith("-attack")) {
-    throw new Error("Enemy did not switch to its supplied walking/attack poses: " + JSON.stringify(enemyPoseMotion));
+  if (enemyRigMotion.boneCount < 2 ||
+      enemyRigMotion.clips.join(",") !== "locomotion,jump,attack,hit") {
+    throw new Error("Enemy PNG rig did not activate its individual animation clips: " + JSON.stringify(enemyRigMotion));
   }
   const idleAnimation = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
