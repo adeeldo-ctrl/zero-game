@@ -1119,9 +1119,11 @@ try {
       const bossRigState = await page.evaluate(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
         const sprite = scene.bossVisual.getData("authoredSprite");
+        const bones = Array.isArray(sprite.skeleton?.bones)
+          ? sprite.skeleton.bones : Object.values(sprite.skeleton?.bones || {});
         return {
           clip: sprite.getData("rigbyCurrentClip"),
-          bones: sprite.skeleton?.bones?.length || 0,
+          bones: bones.length,
         };
       });
       if (bossRigState.clip !== "attack" || bossRigState.bones < 2) {
