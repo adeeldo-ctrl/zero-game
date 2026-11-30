@@ -1,7 +1,9 @@
 name: ZERO GAME Continuous Checks
 
 on:
-  # Run the consolidated verification for proposed game changes before merge.
+  # Keep manual verification available.
+  workflow_dispatch:
+  # Run consolidated verification for proposed game changes before merge.
   pull_request:
     branches:
       - main
