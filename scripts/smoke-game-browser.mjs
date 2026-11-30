@@ -577,11 +577,29 @@ try {
       const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
       const harmlessEnemy = window.__ZERO_GAME_LIVES_TEST_ENEMY__;
       for (let hit = 0; hit < 3; hit++) {
-        scene.lastDamage = -10000;
+        // Reset transient gates before each synthetic heart hit. The third
+        // hit must still enter the real chance-loss flow and decrement exactly
+        // one campaign chance; no gameplay cooldown or heart logic is altered.
+        scene.stageCleared = false;
+        scene.stageTransitionActive = false;
+        scene.chanceLossInProgress = false;
+        scene.gameOver = false;
+        scene.hero.body.enable = true;
+        scene.hero.setPosition(300, 450);
+        scene.hero.body.reset(300, 450);
+        scene.hero.setVelocity(0, 0);
+        scene.lastDamage = -Infinity;
+        harmlessEnemy.active = true;
         scene.damageHero(scene.hero, harmlessEnemy);
+        if (hit < 2 && scene.health !== 2 - hit) {
+          throw new Error("Campaign heart hit " + (hit + 1) + " was blocked: hearts=" +
+            scene.health + ", chances=" + scene.chances + ", stageTransition=" +
+            scene.stageTransitionActive + ", chanceLock=" + scene.chanceLossInProgress);
+        }
       }
       if (scene.chances !== expected) {
-        throw new Error("Expected " + expected + " remaining chance(s), received " + scene.chances);
+        throw new Error("Expected " + expected + " remaining chance(s), received " + scene.chances +
+          "; hearts=" + scene.health + ", chanceLock=" + scene.chanceLossInProgress);
       }
     }, expectedChances);
     if (expectedChances > 0) {
