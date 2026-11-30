@@ -1045,6 +1045,10 @@ try {
             enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
         })),
         bossPoseSheet: scene.bossVisual?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
+        pngRigFallbacks: ["astral-eclipse-summoner", "frost-temple-breaker"].map((id) => {
+          const rig = scene.cache?.custom?.rigby2d?.get(`enemy-rig-${id}`);
+          return { id, loaded: !!rig?.skeleton, poseStrip: !!scene.enemyPoseTextures?.[id] };
+        }),
         heroId: scene.selectedHero?.id,
         chances: scene.chances,
         hearts: scene.health,
@@ -1075,7 +1079,13 @@ try {
       throw new Error(`Boss stage ${nextStage} must not spawn regular enemies`);
     }
     if (stageState.enemies.some((enemy) => !enemy.animatedVisual) || (stageState.bossStage && !stageState.bossPoseSheet)) {
-      throw new Error(`Stage ${nextStage} did not render active characters from the supplied pose artwork`);
+      throw new Error(`Stage ${nextStage} did not render active characters from supplied pose art or their original PNG rigs`);
+    }
+    if (nextStage === 41 && stageState.pngRigFallbacks.some((entry) =>
+      !entry.loaded || entry.poseStrip
+    )) {
+      throw new Error("The two enemies without supplied pose strips must use their own PNG-backed rigs: " +
+        JSON.stringify(stageState.pngRigFallbacks));
     }
     if (stageState.bossStage) {
       await page.waitForFunction(() => {
