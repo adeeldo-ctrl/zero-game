@@ -836,6 +836,11 @@ try {
       scene.bossDefeated = false;
       scene.spawnBoss();
       if (!scene.bossVisual?.active) throw new Error(`Boss visual failed: ${bossData.style}`);
+      const bossSprite = scene.bossVisual.getData("authoredSprite");
+      if (!bossSprite?.getData("rigbySkeleton") || !bossSprite.skeleton) {
+        throw new Error(`Boss ${bossData.style} did not use its original PNG skeletal rig`);
+      }
+      bossSprite.setData("entranceUntil", 0);
       const expectedFirstAttack = bossData.style.includes("boxing") ? 2
         : bossData.style.includes("agile") ? 2
         : bossData.style.includes("master") ? 1 : 0;
@@ -848,6 +853,9 @@ try {
       if (boss.getData("bossAttackState") !== "tell" ||
           boss.getData("bossAttackKind") !== expectedFirstAttack) {
         throw new Error(`Boss attack pattern failed: ${bossData.style}`);
+      }
+      if (bossSprite.getData("rigbyCurrentClip") !== "attack") {
+        throw new Error(`Boss ${bossData.style} did not activate its own PNG attack animation`);
       }
       boss.setData("bossTellUntil", 0);
       scene.updateBoss(boss, 16);
