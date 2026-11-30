@@ -546,7 +546,7 @@ try {
     window.__ZERO_GAME_LIVES_TEST_ENEMY__.active = true;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
     if (scene.chances !== 2 || scene.health !== 3 || !scene.chanceLossInProgress) {
-      throw new Error("Three lost hearts did not consume one chance and restore three hearts");
+      throw new Error("Three lost hearts did not consume one chance and restore three hearts: hearts=" + scene.health + ", chances=" + scene.chances + ", chanceLock=" + scene.chanceLossInProgress + ", gameOver=" + scene.gameOver + ", stageCleared=" + scene.stageCleared + ", transition=" + scene.stageTransitionActive + ", enemyActive=" + window.__ZERO_GAME_LIVES_TEST_ENEMY__.active + ", lastDamage=" + scene.lastDamage + ", now=" + scene.time.now);
     }
     scene.lastDamage = scene.time.now - 2000;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
