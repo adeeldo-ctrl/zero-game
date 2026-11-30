@@ -617,7 +617,12 @@ try {
     }
     const continueButton = scene.menuObjects.find((item) => item.text?.startsWith("CONTINUE —"));
     if (!continueButton?.input?.enabled || scene.getTokenBalance() !== 2) {
-      throw new Error("Game Over did not show an enabled token-based Continue option");
+      throw new Error("Game Over Continue state mismatch: buttonFound=" + Boolean(continueButton) +
+        ", buttonText=" + (continueButton?.text ?? "missing") +
+        ", interactive=" + Boolean(continueButton?.input) +
+        ", inputEnabled=" + String(continueButton?.input?.enabled) +
+        ", tokens=" + scene.getTokenBalance() +
+        ", menuItems=" + (scene.menuObjects || []).map((item) => item?.text).filter(Boolean).join(" | "));
     }
   });
   await page.mouse.click(330, 370);
