@@ -412,7 +412,7 @@ class ZeroGameScene extends Phaser.Scene {
     this.attackHeld = false;
     this.attackChargeStart = 0;
     this.attackCharge = 0;
-    this.selectedWeapon = "energy";
+    this.selectedWeapon = "pistol";
     this.nextWeaponFireAt = 0;
     this.grenadeCooldownUntil = 0;
     this.superReadyAt = 0;
@@ -2415,7 +2415,7 @@ class ZeroGameScene extends Phaser.Scene {
     }).setDepth(21);
 
     this.powerLabel = this.add.text(640, 19, "POWER: FIRE • P1/20 [C]", { fontSize: "13px", color: "#ffb45e", fontStyle: "bold" }).setDepth(21);
-    this.weaponLabel = this.add.text(480, 62, "WEAPON: ENERGY [Q]", { fontSize: "11px", color: "#ffd36b", fontStyle: "bold" }).setOrigin(0.5, 0).setDepth(22).setInteractive({ useHandCursor: true });
+    this.weaponLabel = this.add.text(480, 62, "WEAPON: PISTOL [Q]", { fontSize: "11px", color: "#ffd36b", fontStyle: "bold" }).setOrigin(0.5, 0).setDepth(22).setInteractive({ useHandCursor: true });
     this.weaponLabel.on("pointerdown", () => this.cycleWeapon());
     this.enemyLabel = this.add.text(
       390, 19, `ENEMIES: 0/${this.stageEnemyCount}`, {
@@ -5245,35 +5245,43 @@ class ZeroGameScene extends Phaser.Scene {
     this.audio?.play?.("ui");
   }
 
-  fireSelectedWeapon(charge = 0) {
-    const weapon = ARCADE_WEAPONS[this.selectedWeapon] || ARCADE_WEAPONS.rifle;
+  fireSelectedWeapon() {
+    const weapon = ARCADE_WEAPONS[this.selectedWeapon] || ARCADE_WEAPONS.pistol;
     const now = this.time.now;
     if (now < (this.nextWeaponFireAt || 0)) return;
     this.nextWeaponFireAt = now + weapon.cooldown;
     const muzzleX = this.hero.x + this.facing * 42;
     const muzzleY = this.hero.y - 12;
-    const strength = Phaser.Math.Clamp(charge / 1500, 0, 1);
     const salvoId = weapon.id === "shotgun" ? now : null;
     weapon.spread.forEach((spreadAngle) => {
       const projectile = this.projectiles.create(muzzleX, muzzleY, "shot-fire");
-      projectile.setTint(weapon.tint).setScale(weapon.scale + strength * 0.25).setDepth(17);
+      projectile.setTint(weapon.tint).setScale(weapon.scale).setDepth(17);
       projectile.body.setAllowGravity(false);
-      projectile.body.setSize(weapon.id === "rocket" ? 28 : 14, weapon.id === "rocket" ? 18 : 9);
-      const angle = spreadAngle * this.facing;
+      projectile.body.setSize(weapon.id === "rocket" ? 28 : weapon.id === "laser" ? 34 : 14,
+        weapon.id === "rocket" ? 18 : weapon.id === "laser" ? 8 : 9);
       projectile.body.setVelocity(
-        Math.cos(angle) * this.facing * weapon.speed,
-        Math.sin(angle) * weapon.speed
+        Math.cos(spreadAngle) * this.facing * weapon.speed,
+        Math.sin(spreadAngle) * weapon.speed
       );
-      projectile.setData("powerType", this.powerType);
+      projectile.setData("powerType", "fire");
       projectile.setData("weaponDamage", weapon.damage);
       if (salvoId) projectile.setData("salvoId", salvoId);
       if (weapon.explosiveRadius) projectile.setData("explosiveRadius", weapon.explosiveRadius);
-      const glow = this.add.circle(muzzleX, muzzleY, weapon.id === "rocket" ? 22 : 11, weapon.tint, 0.42).setDepth(16);
+      const glow = this.add.circle(muzzleX, muzzleY, weapon.id === "rocket" ? 22 : weapon.id === "laser" ? 9 : 11,
+        weapon.tint, 0.48).setDepth(16);
       projectile.setData("glow", glow);
-      const trail = this.add.circle(muzzleX - this.facing * 15, muzzleY, weapon.id === "rocket" ? 12 : 5, weapon.tint, 0.75).setDepth(15);
+      const trail = this.add.circle(muzzleX - this.facing * 15, muzzleY,
+        weapon.id === "rocket" ? 12 : weapon.id === "laser" ? 4 : 5, weapon.tint, 0.78).setDepth(15);
       projectile.setData("trail", trail);
-      this.spawnElementParticles(muzzleX, muzzleY, this.powerType, weapon.id === "shotgun" ? 5 : 9, 0.72, "weapon-muzzle");
-      this.tweens.add({ targets: projectile, angle: this.facing * 360, duration: weapon.id === "rocket" ? 420 : 180, repeat: -1 });
+      this.spawnElementParticles(muzzleX, muzzleY, "fire", weapon.id === "shotgun" ? 5 : 8, 0.72, `muzzle-${weapon.id}`);
+      if (weapon.id === "rocket") {
+        this.tweens.add({ targets: projectile, angle: this.facing * 360, duration: 420, repeat: -1 });
+      } else if (weapon.id === "laser") {
+        projectile.setScale(weapon.scale * 1.5, 0.55);
+        this.tweens.add({ targets: projectile, alpha: 0.45, duration: 90, yoyo: true, repeat: 2 });
+      } else if (weapon.id === "flame") {
+        this.tweens.add({ targets: projectile, scale: weapon.scale * 1.35, alpha: 0.3, duration: 140, yoyo: true, repeat: 2 });
+      }
       this.time.delayedCall(weapon.lifetime, () => {
         if (projectile.active) projectile.destroy();
         if (glow.active) glow.destroy();
@@ -5281,7 +5289,7 @@ class ZeroGameScene extends Phaser.Scene {
       });
     });
     this.audio?.play?.("element-fire");
-    this.tweens.add({ targets: this.heroVisual, scaleX: this.facing * 1.1, duration: 65, yoyo: true });
+    this.tweens.add({ targets: this.heroVisual, scaleX: this.facing * 1.1, duration: 55, yoyo: true });
   }
 
   detonateExplosive(x, y, radius, damage, directTarget = null) {
@@ -5341,77 +5349,11 @@ class ZeroGameScene extends Phaser.Scene {
     this.audio?.play?.("ui");
   }
 
-  fireAttack(charge = 0) {
-    const now = this.time.now;
-    if (now - this.lastAttack < 170) return;
-    this.lastAttack = now;
-    this.audio.unlock();
-    this.audio.play(`${this.selectedHero?.id || "ryo"}Attack`);
-    this.audio.play(`element-${this.powerType}`);
-    this.normalAttackUntil = now + 190;
-    const combo = now - (this.lastComboAt || 0) < 620 ? ((this.normalComboCount || 0) + 1) % 3 : 0;
-    this.normalComboCount = combo;
-    this.lastComboAt = now;
-    this.normalAttackKind = combo === 2 ? "kick" : "punch";
-    if (this.kickNearestElementBall()) return;
-    const meleeTarget = this.enemies.getChildren().find((enemy) => enemy.active &&
-      !enemy.getData("frozen") && Math.abs(enemy.y - this.hero.y) < 72 &&
-      (enemy.x - this.hero.x) * this.facing > -18 &&
-      (enemy.x - this.hero.x) * this.facing < 88);
-    if (meleeTarget) {
-      this.audio.play(combo === 2 ? "kick" : "punch");
-      if (meleeTarget.getData("isBoss")) this.hitBoss(meleeTarget, combo === 2 ? 3 : 2);
-      else {
-        const strike = this.projectiles.create(this.hero.x + this.facing * 42, this.hero.y - 12, `shot-${this.powerType}`);
-        strike.setData("specialAttack", combo === 2);
-        strike.setData("powerType", this.powerType);
-        this.hitEnemy(strike, meleeTarget);
-        meleeTarget.setVelocity(this.facing * (combo === 2 ? 310 : 185), combo === 2 ? -260 : -120);
-        this.addScore(40);
-      }
-      const impact = this.add.circle(meleeTarget.x, meleeTarget.y - 12, combo === 2 ? 26 : 18,
-        combo === 2 ? 0xffc766 : 0xffffff, 0.82).setDepth(25);
-      this.tweens.add({ targets: impact, scale: 2.4, alpha: 0, duration: 180, onComplete: () => impact.destroy() });
-    }
-    if (this.selectedWeapon !== "energy") {
-      this.fireSelectedWeapon(charge);
-      return;
-    }
-    const power = this.getPowerPalette();
-    const strength = Phaser.Math.Clamp(charge / 1500, 0, 1);
-    const isFire = this.powerType === "fire";
-    // Fire has three mechanically distinct normal attacks: quick Ember Shot,
-    // a two-lane Flame Fan, and a slower wide Dragon Wave on the kick beat.
-    const fireKind = isFire ? (combo === 1 ? "fan" : combo === 2 ? "dragon-wave" : "ember-shot") : "element-shot";
-    const radius = 22 + strength * 22;
-    const startX = this.hero.x + this.facing * 43, startY = this.hero.y - 8;
-    const shots = fireKind === "fan" ? [{ y: -13, vy: -72 }, { y: 13, vy: 72 }] : [{ y: 0, vy: 0 }];
-    shots.forEach((shot) => {
-      const wide = fireKind === "dragon-wave";
-      const shotX = startX, shotY = startY + shot.y;
-      const glow = this.add.circle(shotX, shotY, wide ? radius * 1.8 : radius * 1.15, power.glow, wide ? 0.68 : 0.5).setDepth(12);
-      const projectile = this.projectiles.create(shotX, shotY, `shot-${this.powerType}`);
-      projectile.setTint(power.ball).setScale(wide ? 2.9 + strength * 1.1 : fireKind === "fan" ? 1.35 + strength : 1.8 + strength * 1.8).setDepth(14);
-      const speed = wide ? 560 + strength * 160 : fireKind === "fan" ? 660 + strength * 180 : 780 + strength * 300;
-      projectile.setVelocityX(this.facing * speed).setVelocityY(shot.vy);
-      projectile.body.setAllowGravity(false);
-      projectile.body.setSize(wide ? 48 : fireKind === "fan" ? 18 : 22 + strength * 24, wide ? 34 : 18 + strength * 12);
-      projectile.body.setOffset(0, 0); projectile.setData("glow", glow);
-      projectile.setData("powerType", this.powerType); projectile.setData("charge", strength);
-      projectile.setData("fireAttackType", fireKind);
-      this.spawnElementParticles(shotX, shotY, this.powerType, wide ? 18 : 8, wide ? 1.15 : 0.75, fireKind);
-      const trail = this.add.circle(shotX - this.facing * (wide ? 24 : 12), shotY, wide ? 17 : 9 + strength * 8, power.trail, 0.9).setDepth(13);
-      projectile.setData("trail", trail);
-      this.tweens.add({ targets: projectile, angle: this.facing * (wide ? 18 : 360), duration: wide ? 260 : 240, repeat: -1 });
-      this.tweens.add({ targets: glow, scale: wide ? 2.5 : 1.9 + strength, alpha: 0.04, duration: 170, yoyo: true, repeat: -1 });
-      this.time.delayedCall(1500, () => { if (projectile.active) { if (glow.active) glow.destroy(); if (trail.active) trail.destroy(); projectile.destroy(); } });
-    });
-    if (fireKind === "dragon-wave") {
-      const arc = this.add.arc(startX + this.facing * 18, startY, 42, 205, 155, false, 0xffa23b, 0.85)
-        .setStrokeStyle(9, 0xffdf75, 0.95).setDepth(13);
-      this.tweens.add({ targets: arc, scaleX: 2.2, scaleY: 1.35, alpha: 0, duration: 320, onComplete: () => arc.destroy() });
-    }
-    this.tweens.add({ targets: this.heroVisual, scaleX: this.facing * (fireKind === "dragon-wave" ? 1.2 : 1.12), duration: 80, yoyo: true });
+  fireAttack() {
+    this.audio?.unlock?.();
+    this.normalAttackUntil = this.time.now + 110;
+    this.normalAttackKind = "shoot";
+    this.fireSelectedWeapon();
   }
 
   update(time, delta) {
@@ -5503,16 +5445,14 @@ class ZeroGameScene extends Phaser.Scene {
     const left = moveAxis < -0.16;
     const right = moveAxis > 0.16;
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.attack) || (this.touch.attack && !this.attackHeld)) {
-      this.attackHeld = true; this.attackChargeStart = time;
-    }
     const attackDown = this.keys.attack.isDown || this.touch.attack;
-    if (attackDown && this.attackHeld) {
-      this.attackCharge = Phaser.Math.Clamp(time - this.attackChargeStart, 0, 1500);
-      if (this.attackRing) this.attackRing.setScale(1 + this.attackCharge / 1500 * 0.45).setAlpha(0.65 + this.attackCharge / 1500 * 0.35);
-    } else if (this.attackHeld) {
-      this.attackHeld = false; this.fireAttack(this.attackCharge); this.attackCharge = 0;
-      if (this.attackRing) this.attackRing.setScale(1).setAlpha(0.65);
+    if (attackDown) {
+      this.attackHeld = true;
+      this.fireAttack();
+    } else {
+      this.attackHeld = false;
+      this.attackCharge = 0;
+      if (this.attackRing) this.attackRing.setScale(1).setAlpha(0);
     }
 
     const jump =
