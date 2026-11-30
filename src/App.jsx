@@ -326,8 +326,8 @@ class ZeroGameScene extends Phaser.Scene {
     if (!sprite?.active) return;
 
     // Restore the original generated PNG sprite-sheet heroes for locomotion,
-    // idle, jump and victory. The later supplied JPG pose strips are only used
-    // for the attack pose, matching the earlier working hero implementation.
+    // idle, jump and victory. The later supplied JPG pose strip is reserved
+    // for attack; missing animation states safely fall back to the PNG idle loop.
     if (state === "attack") {
       const attackPose = this.heroPoseTextures?.[heroId]?.attack;
       if (attackPose) {
