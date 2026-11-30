@@ -94,13 +94,13 @@ assert ci_trigger and re.search(r"(?m)^  workflow_dispatch:\s*$", ci_trigger.gro
     "Consolidated verification must be manually dispatchable after development"
 )
 assert re.search(r"(?m)^  push:", ci_trigger.group(1)), (
-    "Final source changes must start the consolidated verification run"
+    "Final source changes must start the consolidated verification"
+)
+assert re.search(r"(?m)^  pull_request:", ci_trigger.group(1)), (
+    "Consolidated verification must run for pull requests"
 )
 assert "branches:" in ci_trigger.group(1) and "- main" in ci_trigger.group(1)
 assert "src/**" in ci_trigger.group(1) and "scripts/**" in ci_trigger.group(1)
-assert not re.search(r"(?m)^  pull_request:", ci_trigger.group(1)), (
-    "Pull requests must not start the final delivery pipeline"
-)
 assert "npm test" in ci and "npm run lint" in ci and "npm run build" in ci
 assert "assembleDebug" not in ci, (
     "Continuous checks must never build an APK"
