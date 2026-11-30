@@ -468,6 +468,11 @@ try {
   });
 
   // Exercise the integrated three-heart / three-chance damage and respawn flow.
+  const campaignTokensBeforeLivesTest = await page.evaluate(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    return scene?.getTokenBalance() ?? 0;
+  });
+  if (campaignTokensBeforeLivesTest < 1) throw new Error("Campaign lives test requires a token to verify Continue");
   await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     if (!scene?.sys.isActive()) throw new Error("Game scene unavailable for campaign lives test");
@@ -610,35 +615,36 @@ try {
       }, undefined, { timeout: 5000 });
     }
   }
-  await page.evaluate(() => {
+  await page.evaluate((expectedTokens) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     if (!scene.gameOver || scene.chances !== 0 || scene.health !== 0) {
       throw new Error("The third lost chance did not end the campaign");
     }
     const continueButton = scene.menuObjects.find((item) => item.text?.startsWith("CONTINUE —"));
-    if (!continueButton?.input?.enabled || scene.getTokenBalance() !== 2) {
+    if (!continueButton?.input?.enabled || scene.getTokenBalance() !== expectedTokens) {
       throw new Error("Game Over Continue state mismatch: buttonFound=" + Boolean(continueButton) +
         ", buttonText=" + (continueButton?.text ?? "missing") +
         ", interactive=" + Boolean(continueButton?.input) +
         ", inputEnabled=" + String(continueButton?.input?.enabled) +
         ", tokens=" + scene.getTokenBalance() +
+        ", expectedTokens=" + expectedTokens +
         ", menuItems=" + (scene.menuObjects || []).map((item) => item?.text).filter(Boolean).join(" | "));
     }
-  });
+  }, campaignTokensBeforeLivesTest);
   await page.mouse.click(330, 370);
-  await page.waitForFunction(() => {
+  await page.waitForFunction((expectedTokens) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.sys.isActive() && scene.stageNumber === 1 && scene.gameStarted &&
       scene.campaignActive && scene.heroSelectionLocked && scene.chances === 3 &&
-      scene.health === 3 && scene.getTokenBalance() === 1;
-  }, undefined, { timeout: 10000 });
+      scene.health === 3 && scene.getTokenBalance() === expectedTokens;
+  }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
   await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene").startNewCampaign());
   try {
     await page.waitForFunction(() => {
       const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
       return scene?.sys.isActive() && scene.stageNumber === 1 && scene.stageConfig?.number === 1 &&
         !scene.gameStarted && !scene.gameOver && !scene.campaignActive && !scene.heroSelectionLocked &&
-        scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === 1 &&
+        scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === campaignTokensBeforeLivesTest - 1 &&
         scene.hero?.body?.enable === true;
     }, undefined, { timeout: 10000 });
   } catch (error) {
