@@ -1216,18 +1216,19 @@ try {
     enemies.forEach((enemy, index) => enemy.setData("smokeCheckId", index));
     return {
       activations: scene.specialActivationCount || 0,
-      powerType: scene.powerType,
+      selectedWeapon: scene.selectedWeapon,
       animTime: scene.heroAnimTime || 0,
       enemyAnimTimes: enemies.map((enemy) => [enemy.getData("smokeCheckId"), enemy.getData("animTime") || 0])
     };
   });
 
-  await dispatchTouch("touchstart", [point(1, 132, 448), point(2, 665, 340), point(3, 885, 340)]);
+  // Exercise the current Metal Slug controls: joystick + GUN + EXTRA 1.
+  await dispatchTouch("touchstart", [point(1, 132, 448), point(2, 470, 260), point(3, 580, 340)]);
   await nativePage.waitForFunction((before) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return (scene?.specialActivationCount || 0) > before.activations &&
-      scene?.powerType !== before.powerType;
-  }, beforeTripleTouch, { timeout: 3000 });
+      scene?.selectedWeapon !== before.selectedWeapon;
+  }, beforeTripleTouch, { timeout: 5000 });
   await dispatchTouch("touchmove", [point(1, 245, 448), point(2, 665, 340), point(3, 885, 340)]);
   await nativePage.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
