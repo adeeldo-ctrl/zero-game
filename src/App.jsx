@@ -324,28 +324,27 @@ class ZeroGameScene extends Phaser.Scene {
     const sprite = visual?.getData("heroSprite");
     const heroId = visual?.getData("heroSpriteId") || "ryo";
     if (!sprite?.active) return;
-    const poseName = state === "walk" || state === "run" ? "walk"
-      : state === "jump" || state === "fall" || state === "land" ? "jump"
-        : state === "attack" ? "attack"
-          : state === "victory" ? "sit" : "idle";
-    // Keep locomotion on the authored animated sprite sheet. The legacy pose strip\n    // contains only one walk still, so using it here freezes the hero mid-step.\n    const animatedLocomotion = state === "walk" || state === "run";\n    const poseKey = animatedLocomotion ? null : this.heroPoseTextures?.[heroId]?.[poseName];
-    sprite.setVisible(true).setAlpha(1);
-    (visual.getData("heroRigParts") || []).forEach((part) => {
-      if (part?.active) part.setVisible(false);
-    });
-    (visual.getData("heroLookItems") || []).forEach((part) => {
-      if (part?.active) part.setVisible(false);
-    });
-    if (poseKey) {
-      sprite.anims?.stop();
-      if (sprite.texture.key !== poseKey) sprite.setTexture(poseKey);
-    } else {
-      const animationKey = `hero-${heroId}-${state}`;
-      const idleKey = `hero-${heroId}-idle`;
-      const resolvedKey = this.anims.exists(animationKey) ? animationKey : idleKey;
-      const sheetKey = `hero-animation-${heroId}`;
-      if (sprite.texture.key !== sheetKey) sprite.setTexture(sheetKey, 0);
-      if (sprite.anims.currentAnim?.key !== resolvedKey || !sprite.anims.isPlaying) sprite.play(resolvedKey, true);
+
+    // Restore the original generated PNG sprite-sheet heroes for locomotion,
+    // idle, jump and victory. The later supplied JPG pose strips are only used
+    // for the attack pose, matching the earlier working hero implementation.
+    if (state === "attack") {
+      const attackPose = this.heroPoseTextures?.[heroId]?.attack;
+      if (attackPose) {
+        sprite.anims?.stop();
+        if (sprite.texture.key !== attackPose) sprite.setTexture(attackPose);
+      }
+      visual.setData("heroPoseState", "attack");
+      return;
+    }
+
+    const animationKey = `hero-${heroId}-${state}`;
+    const idleKey = `hero-${heroId}-idle`;
+    const resolvedKey = this.anims.exists(animationKey) ? animationKey : idleKey;
+    const sheetKey = `hero-animation-${heroId}`;
+    if (sprite.texture.key !== sheetKey) sprite.setTexture(sheetKey, 0);
+    if (sprite.anims.currentAnim?.key !== resolvedKey || !sprite.anims.isPlaying) {
+      sprite.play(resolvedKey, true);
     }
     visual.setData("heroPoseState", state);
   }
