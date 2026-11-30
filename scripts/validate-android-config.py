@@ -100,6 +100,9 @@ assert re.search(r"(?m)^  pull_request:", ci_trigger.group(1)), (
     "Consolidated verification must run for pull requests"
 )
 assert "branches:" in ci_trigger.group(1) and "- main" in ci_trigger.group(1)
+assert "- feature/metal-slug-combat-verified" in ci_trigger.group(1), (
+    "Consolidated verification must run on the Metal Slug feature branch"
+)
 assert "src/**" in ci_trigger.group(1) and "scripts/**" in ci_trigger.group(1)
 assert "npm test" in ci and "npm run lint" in ci and "npm run build" in ci
 assert "assembleDebug" not in ci, (
