@@ -5633,17 +5633,26 @@ class ZeroGameScene extends Phaser.Scene {
         p.shoeR.x = 12 + kick * 21;
         p.shoeR.y = 35 - kick * 8;
         visual.setAngle(this.facing * -kick * 0.045);
+      } else if (this.normalAttackKind === "shoot") {
+        // Two-handed forward aiming pose while the selected gun auto-fires.
+        p.armL.rotation = -0.92;
+        p.armR.rotation = this.facing * -1.52;
+        p.handL.y = 9;
+        p.handR.y = 7;
+        p.legL.rotation = -0.08;
+        p.legR.rotation = 0.12;
+        visual.setAngle(0);
       } else {
-      // Quick straight punch with a planted rear foot and torso lean.
-      const punchProgress = Phaser.Math.Clamp((this.normalAttackUntil - time) / 190, 0, 1);
-      const punch = Math.sin((1 - punchProgress) * Math.PI);
-      p.armL.rotation = -0.78;
-      p.armR.rotation = this.facing * (-1.35 - punch * 1.05);
-      p.handL.y = 13;
-      p.handR.y = 8 - punch * 3;
-      p.legL.rotation = -0.2;
-      p.legR.rotation = 0.3;
-      visual.setAngle(this.facing * -punch * 0.055);
+        // Quick straight punch with a planted rear foot and torso lean.
+        const punchProgress = Phaser.Math.Clamp((this.normalAttackUntil - time) / 190, 0, 1);
+        const punch = Math.sin((1 - punchProgress) * Math.PI);
+        p.armL.rotation = -0.78;
+        p.armR.rotation = this.facing * (-1.35 - punch * 1.05);
+        p.handL.y = 13;
+        p.handR.y = 8 - punch * 3;
+        p.legL.rotation = -0.2;
+        p.legR.rotation = 0.3;
+        visual.setAngle(this.facing * -punch * 0.055);
       }
     } else {
       p.handR.y = 12;
