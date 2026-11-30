@@ -42,7 +42,9 @@ Enemies use distinct original visual families, including masked acrobats, armore
 - Double jump: press jump again while airborne
 - Fire: hold X / mobile FIRE to charge, then release
 - Existing Super: Z / mobile SUPER
-- Change elemental power: C
+- Hold FIRE to auto-fire; guns: Pistol, Heavy Machine Gun, Shotgun, Rocket Launcher, Flame Shot, Laser Gun
+- Cycle combat weapon: Q / mobile GUN
+- Throw grenade: G / mobile BOMB (timed blast with area damage)
 - EXTRA 1 / EXTRA 2 / EXTRA 3: keys 1 / 2 / 3 or the three mobile buttons above the right-side action row
 
 ## Final Android Release APK

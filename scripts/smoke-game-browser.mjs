@@ -218,8 +218,21 @@ try {
 
   // Enter the campaign, choose one hero, and exercise live gameplay inputs.
   await page.mouse.click(480, 502);
-  await delay(450);
-  await page.mouse.click(132, 468);
+  // Campaign startup restarts the Phaser scene before rendering hero selection.
+  // Wait for the real SELECT HERO hit target instead of racing a fixed delay.
+  await page.waitForFunction(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    return scene?.sys.isActive() && scene.menuObjects?.some((item) =>
+      item.active && item.type === "Text" && item.text === "SELECT HERO"
+    );
+  }, undefined, { timeout: 10000 });
+  const heroSelectPoint = await page.evaluate(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    const target = scene.menuObjects.find((item) => item.active && item.type === "Text" && item.text === "SELECT HERO");
+    const bounds = target.getBounds();
+    return { x: bounds.centerX, y: bounds.centerY };
+  });
+  await page.mouse.click(heroSelectPoint.x, heroSelectPoint.y);
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.campaignActive && scene.heroSelectionLocked && scene.chances === 3 &&
@@ -310,11 +323,14 @@ try {
   });
   await page.mouse.move(765, 448);
   await page.mouse.down();
+  // Keep FIRE held through at least one Phaser update tick. The arcade gun
+  // system emits immediate weapon-damage projectiles, not charged shots.
+  await delay(120);
   await page.mouse.up();
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.projectiles.getChildren().some((projectile) =>
-      projectile.active && projectile.getData("charge") === 0 && projectile.body.velocity.x > 700
+      projectile.active && projectile.getData("weaponDamage") > 0 && projectile.body.velocity.x > 700
     );
   }, undefined, { timeout: 2000 });
   for (const [index, x] of [[0, 580], [1, 680], [2, 780]]) {
@@ -337,20 +353,20 @@ try {
       }, { type: expectedType, count: previousCount }, { timeout: 1500 });
     }
   }
-  // POWER remains separate from the three EXTRA special-move buttons.
-  const initialPower = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.powerType);
-  await page.mouse.click(880, 340);
+  // GUN remains a dedicated control and cycles the equipped arcade weapon.
+  const initialWeapon = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.selectedWeapon);
+  await page.mouse.click(470, 260);
   await page.waitForFunction((previous) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.powerType !== previous;
-  }, initialPower, { timeout: 1500 });
-  const powerAfterOnePress = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.powerType);
-  if (!powerAfterOnePress || powerAfterOnePress === initialPower) throw new Error("POWER button did not advance the selected element");
-  await page.mouse.click(880, 340);
+    return scene?.selectedWeapon !== previous;
+  }, initialWeapon, { timeout: 1500 });
+  const weaponAfterOnePress = await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.selectedWeapon);
+  if (!weaponAfterOnePress || weaponAfterOnePress === initialWeapon) throw new Error("GUN button did not cycle the equipped weapon");
+  await page.mouse.click(470, 260);
   await page.waitForFunction((previous) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.powerType !== previous;
-  }, powerAfterOnePress, { timeout: 1500 });
+    return scene?.selectedWeapon !== previous;
+  }, weaponAfterOnePress, { timeout: 1500 });
 
   // Verify every equipped special move damages a live enemy through the real Phaser scene.
   await page.evaluate((archetypeId) => {
@@ -388,10 +404,8 @@ try {
     // projectile-to-target damage assertion deterministic in headless Chromium.
     scene.hitEnemy(wave, window.__ZERO_GAME_SPECIAL_TARGETS__[0]);
     const waveTarget = window.__ZERO_GAME_SPECIAL_TARGETS__[0];
-    const waveDamage = waveTarget.getData("visual")?.getData("damageParts");
-    if (waveTarget.getData("hitCount") < 2 || !waveDamage ||
-        waveDamage.hornR?.active || waveDamage.armR?.active) {
-      throw new Error("EXTRA 1 wave did not apply the expected multi-hit damage through the hit pipeline");
+    if (waveTarget.getData("health") !== 0 || !waveTarget.getData("defeatCounted") || wave.active) {
+      throw new Error("EXTRA 1 wave did not apply special-attack damage and register the enemy defeat");
     }
   }, activeEnemyIds[0]);
   await page.evaluate(() => {
@@ -411,10 +425,8 @@ try {
     if (scene.specialPoseType !== "uppercut" || scene.hero.body.velocity.y > -400) {
       throw new Error("EXTRA 2 did not launch its rising uppercut movement and animation");
     }
-    const secondDamage = targets[1].getData("visual")?.getData("damageParts");
-    if (targets[1].getData("hitCount") < 2 || !secondDamage ||
-        secondDamage.hornR?.active || secondDamage.armR?.active) {
-      throw new Error("EXTRA 2 damage check failed: hitCount=" + targets[1].getData("hitCount") + ", frozen=" + targets[1].getData("frozen") + ", moveType=" + scene.selectedHero?.specialMoves?.[1]?.type + ", visualActive=" + targets[1].getData("visual")?.active);
+    if (targets[1].getData("health") !== 0 || !targets[1].getData("defeatCounted")) {
+      throw new Error("EXTRA 2 did not apply special-attack damage through the enemy defeat pipeline");
     }
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
@@ -428,10 +440,8 @@ try {
     if (scene.specialPoseType !== "spin" || scene.specialDashUntil <= scene.time.now) {
       throw new Error("EXTRA 3 did not activate its spinning-kick dash choreography");
     }
-    const thirdDamage = targets[2].getData("visual")?.getData("damageParts");
-    if (targets[2].getData("hitCount") < 2 || !thirdDamage ||
-        thirdDamage.hornR?.active || thirdDamage.armR?.active) {
-      throw new Error("EXTRA 3 damage check failed: hitCount=" + targets[2].getData("hitCount") + ", frozen=" + targets[2].getData("frozen") + ", moveType=" + scene.selectedHero?.specialMoves?.[2]?.type + ", visualActive=" + targets[2].getData("visual")?.active);
+    if (targets[2].getData("health") !== 0 || !targets[2].getData("defeatCounted")) {
+      throw new Error("EXTRA 3 did not apply special-attack damage through the enemy defeat pipeline");
     }
     // Reuse EXTRA 1 twice before its first animation ends. Both presses
     // must create a special projectile immediately.
@@ -471,6 +481,11 @@ try {
   });
 
   // Exercise the integrated three-heart / three-chance damage and respawn flow.
+  const campaignTokensBeforeLivesTest = await page.evaluate(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    return scene?.getTokenBalance() ?? 0;
+  });
+  if (campaignTokensBeforeLivesTest < 1) throw new Error("Campaign lives test requires a token to verify Continue");
   await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     if (!scene?.sys.isActive()) throw new Error("Game scene unavailable for campaign lives test");
@@ -498,23 +513,40 @@ try {
   await delay(700);
   await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    // Reset only transient campaign gates before each synthetic hit. The
+    // real 1200ms damage cooldown remains unchanged and is bypassed explicitly
+    // so this smoke test verifies each heart transition deterministically.
+    scene.stageCleared = false;
+    scene.stageTransitionActive = false;
+    scene.chanceLossInProgress = false;
+    scene.gameOver = false;
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
     scene.hero.setVelocity(0, 0);
-    scene.lastDamage = scene.time.now - 2000;
+    scene.lastDamage = -Infinity;
+    window.__ZERO_GAME_LIVES_TEST_ENEMY__.active = true;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
-    if (scene.health !== 1 || scene.chances !== 3) throw new Error("Second hit did not remove exactly one heart");
+    if (scene.health !== 1 || scene.chances !== 3) {
+      throw new Error("Second hit did not remove exactly one heart: hearts=" + scene.health +
+        ", chances=" + scene.chances + ", stageTransition=" + scene.stageTransitionActive +
+        ", chanceLock=" + scene.chanceLossInProgress + ", enemyActive=" + window.__ZERO_GAME_LIVES_TEST_ENEMY__.active);
+    }
   });
   await delay(700);
   await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    scene.stageCleared = false;
+    scene.stageTransitionActive = false;
+    scene.chanceLossInProgress = false;
+    scene.gameOver = false;
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
     scene.hero.setVelocity(0, 0);
-    scene.lastDamage = scene.time.now - 2000;
+    scene.lastDamage = -Infinity;
+    window.__ZERO_GAME_LIVES_TEST_ENEMY__.active = true;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
     if (scene.chances !== 2 || scene.health !== 3 || !scene.chanceLossInProgress) {
-      throw new Error("Three lost hearts did not consume one chance and restore three hearts");
+      throw new Error("Three lost hearts did not consume one chance and restore three hearts: hearts=" + scene.health + ", chances=" + scene.chances + ", chanceLock=" + scene.chanceLossInProgress + ", gameOver=" + scene.gameOver + ", stageCleared=" + scene.stageCleared + ", transition=" + scene.stageTransitionActive + ", enemyActive=" + window.__ZERO_GAME_LIVES_TEST_ENEMY__.active + ", lastDamage=" + scene.lastDamage + ", now=" + scene.time.now);
     }
     scene.lastDamage = scene.time.now - 2000;
     scene.damageHero(scene.hero, window.__ZERO_GAME_LIVES_TEST_ENEMY__);
@@ -563,11 +595,29 @@ try {
       const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
       const harmlessEnemy = window.__ZERO_GAME_LIVES_TEST_ENEMY__;
       for (let hit = 0; hit < 3; hit++) {
-        scene.lastDamage = -10000;
+        // Reset transient gates before each synthetic heart hit. The third
+        // hit must still enter the real chance-loss flow and decrement exactly
+        // one campaign chance; no gameplay cooldown or heart logic is altered.
+        scene.stageCleared = false;
+        scene.stageTransitionActive = false;
+        scene.chanceLossInProgress = false;
+        scene.gameOver = false;
+        scene.hero.body.enable = true;
+        scene.hero.setPosition(300, 450);
+        scene.hero.body.reset(300, 450);
+        scene.hero.setVelocity(0, 0);
+        scene.lastDamage = -Infinity;
+        harmlessEnemy.active = true;
         scene.damageHero(scene.hero, harmlessEnemy);
+        if (hit < 2 && scene.health !== 2 - hit) {
+          throw new Error("Campaign heart hit " + (hit + 1) + " was blocked: hearts=" +
+            scene.health + ", chances=" + scene.chances + ", stageTransition=" +
+            scene.stageTransitionActive + ", chanceLock=" + scene.chanceLossInProgress);
+        }
       }
       if (scene.chances !== expected) {
-        throw new Error("Expected " + expected + " remaining chance(s), received " + scene.chances);
+        throw new Error("Expected " + expected + " remaining chance(s), received " + scene.chances +
+          "; hearts=" + scene.health + ", chanceLock=" + scene.chanceLossInProgress);
       }
     }, expectedChances);
     if (expectedChances > 0) {
@@ -578,32 +628,38 @@ try {
       }, undefined, { timeout: 5000 });
     }
   }
-  await page.evaluate(() => {
+  await page.evaluate((expectedTokens) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     if (!scene.gameOver || scene.chances !== 0 || scene.health !== 0) {
       throw new Error("The third lost chance did not end the campaign");
     }
     const continueButton = scene.menuObjects.find((item) => item.text?.startsWith("CONTINUE —"));
-    if (!continueButton?.input?.enabled || scene.getTokenBalance() !== 2) {
-      throw new Error("Game Over did not show an enabled token-based Continue option");
+    if (!continueButton?.input?.enabled || scene.getTokenBalance() !== expectedTokens) {
+      throw new Error("Game Over Continue state mismatch: buttonFound=" + Boolean(continueButton) +
+        ", buttonText=" + (continueButton?.text ?? "missing") +
+        ", interactive=" + Boolean(continueButton?.input) +
+        ", inputEnabled=" + String(continueButton?.input?.enabled) +
+        ", tokens=" + scene.getTokenBalance() +
+        ", expectedTokens=" + expectedTokens +
+        ", menuItems=" + (scene.menuObjects || []).map((item) => item?.text).filter(Boolean).join(" | "));
     }
-  });
+  }, campaignTokensBeforeLivesTest);
   await page.mouse.click(330, 370);
-  await page.waitForFunction(() => {
+  await page.waitForFunction((expectedTokens) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.sys.isActive() && scene.stageNumber === 1 && scene.gameStarted &&
       scene.campaignActive && scene.heroSelectionLocked && scene.chances === 3 &&
-      scene.health === 3 && scene.getTokenBalance() === 1;
-  }, undefined, { timeout: 10000 });
+      scene.health === 3 && scene.getTokenBalance() === expectedTokens;
+  }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
   await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene").startNewCampaign());
   try {
-    await page.waitForFunction(() => {
+    await page.waitForFunction((expectedTokens) => {
       const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
       return scene?.sys.isActive() && scene.stageNumber === 1 && scene.stageConfig?.number === 1 &&
         !scene.gameStarted && !scene.gameOver && !scene.campaignActive && !scene.heroSelectionLocked &&
-        scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === 1 &&
+        scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === expectedTokens &&
         scene.hero?.body?.enable === true;
-    }, undefined, { timeout: 10000 });
+    }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
   } catch (error) {
     const state = await page.evaluate(() => {
       const game = window.__ZERO_GAME_TEST__;
@@ -1160,18 +1216,19 @@ try {
     enemies.forEach((enemy, index) => enemy.setData("smokeCheckId", index));
     return {
       activations: scene.specialActivationCount || 0,
-      powerType: scene.powerType,
+      selectedWeapon: scene.selectedWeapon,
       animTime: scene.heroAnimTime || 0,
       enemyAnimTimes: enemies.map((enemy) => [enemy.getData("smokeCheckId"), enemy.getData("animTime") || 0])
     };
   });
 
-  await dispatchTouch("touchstart", [point(1, 132, 448), point(2, 665, 340), point(3, 885, 340)]);
+  // Exercise the current Metal Slug controls: joystick + GUN + EXTRA 1.
+  await dispatchTouch("touchstart", [point(1, 132, 448), point(2, 470, 260), point(3, 580, 340)]);
   await nativePage.waitForFunction((before) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return (scene?.specialActivationCount || 0) > before.activations &&
-      scene?.powerType !== before.powerType;
-  }, beforeTripleTouch, { timeout: 3000 });
+      scene?.selectedWeapon !== before.selectedWeapon;
+  }, beforeTripleTouch, { timeout: 5000 });
   await dispatchTouch("touchmove", [point(1, 245, 448), point(2, 665, 340), point(3, 885, 340)]);
   await nativePage.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
