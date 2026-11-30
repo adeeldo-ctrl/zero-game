@@ -260,18 +260,28 @@ try {
   }
   const idleAnimation = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene.heroVisual?.getData("heroSprite")?.texture?.key;
+    const sprite = scene.heroVisual?.getData("heroSprite");
+    return { texture: sprite?.texture?.key, animation: sprite?.anims?.currentAnim?.key, playing: sprite?.anims?.isPlaying };
   });
-  if (idleAnimation !== "hero-pose-ryo-idle") throw new Error("Hero did not start with its supplied idle pose: " + idleAnimation);
+  if (idleAnimation.texture !== "hero-animation-ryo" ||
+      idleAnimation.animation !== "hero-ryo-idle" || !idleAnimation.playing) {
+    throw new Error("Hero did not start with its original PNG idle animation: " + JSON.stringify(idleAnimation));
+  }
   await page.keyboard.down("d");
   await delay(320);
   const walkingAnimation = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene.heroVisual?.getData("heroSprite")?.texture?.key;
+    const sprite = scene.heroVisual?.getData("heroSprite");
+    return { texture: sprite?.texture?.key, animation: sprite?.anims?.currentAnim?.key, playing: sprite?.anims?.isPlaying };
   });
   await page.keyboard.up("d");
-  if (walkingAnimation !== "hero-pose-ryo-walk") {
-    throw new Error("Hero did not switch to its supplied walking pose: " + walkingAnimation);
+  const walkAnimationRegistered = await page.evaluate(() =>
+    window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.anims?.exists("hero-ryo-walk") === true
+  );
+  if (walkingAnimation.texture !== "hero-animation-ryo" ||
+      !["hero-ryo-walk", "hero-ryo-run"].includes(walkingAnimation.animation) ||
+      !walkingAnimation.playing || !walkAnimationRegistered) {
+    throw new Error("Hero did not use its original PNG locomotion animations: " + JSON.stringify({ walkingAnimation, walkAnimationRegistered }));
   }
   // Hold the key across a Phaser update tick. A synthetic press+release in
   // one browser task can be missed by Phaser's JustDown edge detector.
@@ -280,7 +290,9 @@ try {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const sprite = scene?.heroVisual?.getData("heroSprite");
     return scene?.hero?.body?.velocity?.y < -20 &&
-      sprite?.texture?.key === "hero-pose-ryo-jump";
+      sprite?.texture?.key === "hero-animation-ryo" &&
+      sprite?.anims?.currentAnim?.key === "hero-ryo-jump" &&
+      sprite?.anims?.isPlaying === true;
   }, undefined, { timeout: 1800 });
   await page.keyboard.up("Space");
   await delay(500);
