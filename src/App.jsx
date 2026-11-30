@@ -328,7 +328,7 @@ class ZeroGameScene extends Phaser.Scene {
       : state === "jump" || state === "fall" || state === "land" ? "jump"
         : state === "attack" ? "attack"
           : state === "victory" ? "sit" : "idle";
-    const poseKey = this.heroPoseTextures?.[heroId]?.[poseName];
+    // Keep locomotion on the authored animated sprite sheet. The legacy pose strip\n    // contains only one walk still, so using it here freezes the hero mid-step.\n    const animatedLocomotion = state === "walk" || state === "run";\n    const poseKey = animatedLocomotion ? null : this.heroPoseTextures?.[heroId]?.[poseName];
     sprite.setVisible(true).setAlpha(1);
     (visual.getData("heroRigParts") || []).forEach((part) => {
       if (part?.active) part.setVisible(false);
