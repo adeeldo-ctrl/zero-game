@@ -49,6 +49,7 @@ const ENEMY_POSE_SHEETS = rigRoster.enemies
   .slice(0, enemyPoseEntries.length)
   .map((enemy, index) => ({
     id: enemy.id,
+    sourcePath: enemyPoseEntries[index]?.[0],
     source: enemyPoseEntries[index]?.[1],
     columns: 4,
     rows: 1,
@@ -257,6 +258,9 @@ class ZeroGameScene extends Phaser.Scene {
     // The 30 supplied enemy sheets and five boss sheets each contain
     // idle, walk, attack and defeated poses in that order.
     this.enemyPoseTextures = {};
+    this.enemyPoseSourceMap = Object.fromEntries(
+      ENEMY_POSE_SHEETS.map(({ id, sourcePath }) => [id, sourcePath])
+    );
     const combatFrames = { idle: 0, walk: 1, jump: 1, attack: 2, hit: 0, defeat: 3 };
     for (const enemy of ENEMY_POSE_SHEETS) {
       const sourceKey = `enemy-pose-source-${enemy.id}`;
