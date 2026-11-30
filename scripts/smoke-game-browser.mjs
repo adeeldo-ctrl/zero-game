@@ -310,11 +310,14 @@ try {
   });
   await page.mouse.move(765, 448);
   await page.mouse.down();
+  // Keep FIRE held through at least one Phaser update tick. The arcade gun
+  // system emits immediate weapon-damage projectiles, not charged shots.
+  await delay(120);
   await page.mouse.up();
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     return scene?.projectiles.getChildren().some((projectile) =>
-      projectile.active && projectile.getData("charge") === 0 && projectile.body.velocity.x > 700
+      projectile.active && projectile.getData("weaponDamage") > 0 && projectile.body.velocity.x > 700
     );
   }, undefined, { timeout: 2000 });
   for (const [index, x] of [[0, 580], [1, 680], [2, 780]]) {
