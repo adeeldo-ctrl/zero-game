@@ -1,13 +1,15 @@
 export const ARCADE_WEAPONS = Object.freeze({
-  energy: Object.freeze({ id: "energy", label: "ENERGY", cooldown: 170, damage: 1, speed: 780, scale: 1.8, tint: 0xffa94d, spread: [0], explosiveRadius: 0, lifetime: 1500 }),
-  rifle: Object.freeze({ id: "rifle", label: "MACHINE GUN", cooldown: 125, damage: 1, speed: 1040, scale: 1.25, tint: 0xffdf82, spread: [0], explosiveRadius: 0, lifetime: 1250 }),
-  shotgun: Object.freeze({ id: "shotgun", label: "SHOTGUN", cooldown: 440, damage: 2, speed: 760, scale: 1.45, tint: 0xffb66d, spread: [-0.34, -0.17, 0, 0.17, 0.34], explosiveRadius: 0, lifetime: 950 }),
-  rocket: Object.freeze({ id: "rocket", label: "ROCKET", cooldown: 680, damage: 2, speed: 510, scale: 2.25, tint: 0xff7652, spread: [0], explosiveRadius: 104, lifetime: 2600 }),
+  pistol: Object.freeze({ id: "pistol", label: "PISTOL", cooldown: 260, damage: 1, speed: 850, scale: 1.05, tint: 0xffe4a1, spread: [0], explosiveRadius: 0, lifetime: 1100 }),
+  rifle: Object.freeze({ id: "rifle", label: "HEAVY MACHINE GUN", cooldown: 95, damage: 1, speed: 1120, scale: 1.2, tint: 0xffd46a, spread: [0], explosiveRadius: 0, lifetime: 1250 }),
+  shotgun: Object.freeze({ id: "shotgun", label: "SHOTGUN", cooldown: 480, damage: 2, speed: 760, scale: 1.5, tint: 0xffad65, spread: [-0.38, -0.19, 0, 0.19, 0.38], explosiveRadius: 0, lifetime: 850 }),
+  rocket: Object.freeze({ id: "rocket", label: "ROCKET LAUNCHER", cooldown: 720, damage: 3, speed: 520, scale: 2.15, tint: 0xff7055, spread: [0], explosiveRadius: 116, lifetime: 2600 }),
+  flame: Object.freeze({ id: "flame", label: "FLAME SHOT", cooldown: 330, damage: 2, speed: 620, scale: 1.8, tint: 0xff7b32, spread: [-0.12, 0, 0.12], explosiveRadius: 0, lifetime: 760 }),
+  laser: Object.freeze({ id: "laser", label: "LASER GUN", cooldown: 390, damage: 3, speed: 1480, scale: 2.3, tint: 0x72eaff, spread: [0], explosiveRadius: 0, lifetime: 1000 }),
 });
 
-const WEAPON_ORDER = Object.freeze(["energy", "rifle", "shotgun", "rocket"]);
+const WEAPON_ORDER = Object.freeze(["pistol", "rifle", "shotgun", "rocket", "flame", "laser"]);
 
 export function getNextArcadeWeapon(currentWeapon) {
   const index = WEAPON_ORDER.indexOf(currentWeapon);
-  return WEAPON_ORDER[((index < 0 ? 0 : index + 1) % WEAPON_ORDER.length)];
+  return WEAPON_ORDER[(index < 0 ? 1 : index + 1) % WEAPON_ORDER.length];
 }
