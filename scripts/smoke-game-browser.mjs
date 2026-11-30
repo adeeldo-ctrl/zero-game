@@ -640,13 +640,13 @@ try {
   }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
   await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene").startNewCampaign());
   try {
-    await page.waitForFunction(() => {
+    await page.waitForFunction((expectedTokens) => {
       const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
       return scene?.sys.isActive() && scene.stageNumber === 1 && scene.stageConfig?.number === 1 &&
         !scene.gameStarted && !scene.gameOver && !scene.campaignActive && !scene.heroSelectionLocked &&
-        scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === campaignTokensBeforeLivesTest - 1 &&
+        scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === expectedTokens &&
         scene.hero?.body?.enable === true;
-    }, undefined, { timeout: 10000 });
+    }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
   } catch (error) {
     const state = await page.evaluate(() => {
       const game = window.__ZERO_GAME_TEST__;
