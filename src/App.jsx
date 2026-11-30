@@ -59,8 +59,6 @@ class ZeroGameScene extends Phaser.Scene {
     HERO_POSE_SHEETS.forEach(({ id, source }) => {
       if (source) this.load.image(`hero-pose-source-${id}`, source);
     });
-    ENEMY_POSE_SHEETS.forEach(({ id, source }) => this.load.image(`enemy-pose-source-${id}`, source));
-    BOSS_POSE_SHEETS.forEach(({ id, source }) => this.load.image(`boss-pose-source-${id}`, source));
     HERO_ANIMATION_SHEETS.forEach(({ id, source, data }) => {
       this.load.spritesheet(`hero-animation-${id}`, source, {
         frameWidth: data.frameWidth,
@@ -72,8 +70,7 @@ class ZeroGameScene extends Phaser.Scene {
       worldBackdropDesert, worldBackdropMoonlit, worldBackdropCrystal,
       worldBackdropCoral, worldBackdropSky, worldBackdropVolcano, worldBackdropCosmic,
     ];
-    // Only decode the active region's rigs. Previously all 37 rigs and 35
-    // unused pose sheets were loaded together, stressing Android WebView memory.
+    // Load only the active region's PNG-backed enemy rigs and the five boss rigs.
     const activeRegion = getPremiumEnemyRegion(this.stageNumber);
     this.activeEnemyIds = [...new Set([
       ...activeRegion.enemies.map(({ id }) => id),
@@ -232,33 +229,7 @@ class ZeroGameScene extends Phaser.Scene {
       this.heroPoseTextures[hero.id] = states;
     }
 
-    // The 30 supplied enemy sheets and five boss sheets each contain
-    // idle, walk, attack and defeated poses in that order.
-    this.enemyPoseTextures = {};
-    this.enemyPoseSourceMap = Object.fromEntries(
-      ENEMY_POSE_SHEETS.map(({ id, sourcePath }) => [id, sourcePath])
-    );
-    const combatFrames = { idle: 0, walk: 1, jump: 1, attack: 2, hit: 0, defeat: 3 };
-    for (const enemy of ENEMY_POSE_SHEETS) {
-      const sourceKey = `enemy-pose-source-${enemy.id}`;
-      const states = {};
-      for (const [state, frame] of Object.entries(combatFrames)) {
-        const key = `enemy-pose-${enemy.id}-${state}`;
-        if (makePoseTexture(sourceKey, key, frame, enemy.columns, enemy.rows)) states[state] = key;
-      }
-      this.enemyPoseTextures[enemy.id] = states;
-    }
 
-    this.bossPoseTextures = {};
-    for (const boss of BOSS_POSE_SHEETS) {
-      const sourceKey = `boss-pose-source-${boss.id}`;
-      const states = {};
-      for (const [state, frame] of Object.entries(combatFrames)) {
-        const key = `boss-pose-${boss.id}-${state}`;
-        if (makePoseTexture(sourceKey, key, frame, boss.columns, boss.rows)) states[state] = key;
-      }
-      this.bossPoseTextures[boss.id] = states;
-    }
   }
 
   createHeroAnimations() {
