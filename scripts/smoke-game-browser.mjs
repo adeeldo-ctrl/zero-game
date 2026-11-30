@@ -391,10 +391,8 @@ try {
     // projectile-to-target damage assertion deterministic in headless Chromium.
     scene.hitEnemy(wave, window.__ZERO_GAME_SPECIAL_TARGETS__[0]);
     const waveTarget = window.__ZERO_GAME_SPECIAL_TARGETS__[0];
-    const waveDamage = waveTarget.getData("visual")?.getData("damageParts");
-    if (waveTarget.getData("hitCount") < 2 || !waveDamage ||
-        waveDamage.hornR?.active || waveDamage.armR?.active) {
-      throw new Error("EXTRA 1 wave did not apply the expected multi-hit damage through the hit pipeline");
+    if (waveTarget.getData("health") !== 0 || !waveTarget.getData("defeatCounted") || wave.active) {
+      throw new Error("EXTRA 1 wave did not apply special-attack damage and register the enemy defeat");
     }
   }, activeEnemyIds[0]);
   await page.evaluate(() => {
@@ -414,10 +412,8 @@ try {
     if (scene.specialPoseType !== "uppercut" || scene.hero.body.velocity.y > -400) {
       throw new Error("EXTRA 2 did not launch its rising uppercut movement and animation");
     }
-    const secondDamage = targets[1].getData("visual")?.getData("damageParts");
-    if (targets[1].getData("hitCount") < 2 || !secondDamage ||
-        secondDamage.hornR?.active || secondDamage.armR?.active) {
-      throw new Error("EXTRA 2 damage check failed: hitCount=" + targets[1].getData("hitCount") + ", frozen=" + targets[1].getData("frozen") + ", moveType=" + scene.selectedHero?.specialMoves?.[1]?.type + ", visualActive=" + targets[1].getData("visual")?.active);
+    if (targets[1].getData("health") !== 0 || !targets[1].getData("defeatCounted")) {
+      throw new Error("EXTRA 2 did not apply special-attack damage through the enemy defeat pipeline");
     }
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
@@ -431,10 +427,8 @@ try {
     if (scene.specialPoseType !== "spin" || scene.specialDashUntil <= scene.time.now) {
       throw new Error("EXTRA 3 did not activate its spinning-kick dash choreography");
     }
-    const thirdDamage = targets[2].getData("visual")?.getData("damageParts");
-    if (targets[2].getData("hitCount") < 2 || !thirdDamage ||
-        thirdDamage.hornR?.active || thirdDamage.armR?.active) {
-      throw new Error("EXTRA 3 damage check failed: hitCount=" + targets[2].getData("hitCount") + ", frozen=" + targets[2].getData("frozen") + ", moveType=" + scene.selectedHero?.specialMoves?.[2]?.type + ", visualActive=" + targets[2].getData("visual")?.active);
+    if (targets[2].getData("health") !== 0 || !targets[2].getData("defeatCounted")) {
+      throw new Error("EXTRA 3 did not apply special-attack damage through the enemy defeat pipeline");
     }
     // Reuse EXTRA 1 twice before its first animation ends. Both presses
     // must create a special projectile immediately.
