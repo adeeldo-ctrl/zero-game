@@ -3271,14 +3271,6 @@ class ZeroGameScene extends Phaser.Scene {
     const key = `enemy-${archetypeId}-${state}`;
     if (!visual?.active) return null;
     visual.setVisible(true).setAlpha(1);
-    if (sprite?.active && sprite.getData("poseSheetSprite")) {
-      const pose = state === "move" ? "walk" : state === "jump" || state === "fall" ? "jump"
-        : state === "attack" ? "attack" : state === "defeat" ? "defeat" : "idle";
-      const poseKey = this.enemyPoseTextures?.[archetypeId]?.[pose];
-      if (poseKey) sprite.setTexture(poseKey);
-      visual.setData("poseStateUntil", this.time.now + (state === "attack" ? 360 : state === "hit" ? 260 : 0));
-      return visual;
-    }
     if (state === "attack" && approvedArtSprite?.active) {
       // Give single-frame cutouts a distinct anticipation/strike pose without
       // changing enemy physics, attack timing, or collision behaviour.
@@ -3522,23 +3514,20 @@ class ZeroGameScene extends Phaser.Scene {
     c.list.forEach((part) => part.setVisible(part === shadow));
     const bossDefinition = rigRoster.bosses.find((entry) => entry.id === bossSheetId);
     if (!bossDefinition) throw new Error("Missing generated boss rig for " + bossSheetId);
-    const bossPoseSet = this.bossPoseTextures?.[bossSheetId];
-    const bossSprite = bossPoseSet?.idle
-      ? this.add.image(0, -22, bossPoseSet.idle)
-      : this.add.rigby(0, -22, `boss-rig-${bossSheetId}`, "entrance");
-    if (!bossSprite?.active || (!bossPoseSet?.idle && (!bossSprite.skeleton || typeof bossSprite.play !== "function"))) {
-      throw new Error("Boss artwork or animation did not initialize for " + bossSheetId);
+    const bossSprite = this.add.rigby(0, -22, `boss-rig-${bossSheetId}`, "entrance");
+    if (!bossSprite?.active || !bossSprite.skeleton || typeof bossSprite.play !== "function") {
+      throw new Error("PNG-backed boss rig or animation did not initialize for " + bossSheetId);
     }
-    const bossBaseScale = (bossPoseSet?.idle ? 1.35 : 1.17) * 0.5;
+    const bossBaseScale = 1.17 * 0.5;
     bossSprite.setScale(bossBaseScale);
     bossSprite.setData("baseVisualScale", bossBaseScale);
-    bossSprite.setData("rigbySkeleton", !bossPoseSet?.idle);
-    bossSprite.setData("poseSheetSprite", !!bossPoseSet?.idle);
+    bossSprite.setData("rigbySkeleton", true);
+    bossSprite.setData("poseSheetSprite", false);
     bossSprite.setData("rigbyCurrentClip", "entrance");
     c.add(bossSprite);
     bossSprite.setData("entranceUntil", this.time.now + 900);
     bossSprite.setAlpha(0);
-    if (!bossPoseSet?.idle) bossSprite.play("entrance", false, 0.14);
+    bossSprite.play("entrance", false, 0.14);
     this.tweens.add({ targets: bossSprite, alpha: 1, duration: 420, ease: "Cubic.easeOut" });
     // The weighted rig supplies its own locomotion and signature movement;
     // updateBoss owns positioning and avoids a competing floating tween.
@@ -3893,13 +3882,7 @@ class ZeroGameScene extends Phaser.Scene {
         authoredBossSprite.setData("lastRigAttackState", attackState);
         authoredBossSprite.setData("lastAttackState", attackState);
         authoredBossSprite.setData("lastVisualState", bossVisualState);
-        if (authoredBossSprite.getData("poseSheetSprite")) {
-          const bossMoving = Math.abs(enemy.body?.velocity?.x || 0) > 18;
-          const state = ["tell", "dash", "volley", "slam"].includes(attackState) ? "attack"
-            : bossMoving ? "walk" : "idle";
-          const poseKey = this.bossPoseTextures?.[bossId]?.[state];
-          if (poseKey && authoredBossSprite.texture.key !== poseKey) authoredBossSprite.setTexture(poseKey);
-        } else if (authoredBossSprite.getData("rigbySkeleton")) {
+        if (authoredBossSprite.getData("rigbySkeleton")) {
           const rigClip = bossVisualState === "move" ? "locomotion"
             : ["attack-primary", "attack-secondary"].includes(bossVisualState)
               ? "attack"
@@ -5891,15 +5874,7 @@ class ZeroGameScene extends Phaser.Scene {
       const ambientIdleActive = !enemy.getData("isTimeHunter") && !enemy.getData("frozen") &&
         !enemy.getData("rolling") && this.updateEnemyAmbientIdle(enemy, aiType, heroDistance, time);
       const rigSprite = enemyVisual?.getData("authoredSprite");
-      if (rigSprite?.active && rigSprite.getData("poseSheetSprite") &&
-          time >= (enemyVisual.getData("poseStateUntil") || 0)) {
-        const vx = enemy.body?.velocity?.x || 0;
-        const moving = Math.abs(vx) > 18;
-        const state = !enemy.body?.blocked?.down ? "jump"
-          : moving ? "walk" : "idle";
-        const key = this.enemyPoseTextures?.[enemy.getData("enemyArchetypeId")]?.[state];
-        if (key && rigSprite.texture.key !== key) rigSprite.setTexture(key);
-      } else if (rigSprite?.active && rigSprite.getData("rigbySkeleton") &&
+      if (rigSprite?.active && rigSprite.getData("rigbySkeleton") &&
           time >= (enemy.getData("rigAnimationLockUntil") || 0)) {
         const velocityX = enemy.body?.velocity?.x || 0;
         const velocityY = enemy.body?.velocity?.y || 0;
