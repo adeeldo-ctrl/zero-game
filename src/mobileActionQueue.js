@@ -1,6 +1,8 @@
 // Mobile controls are defined once so the rendered buttons and hit targets
 // cannot drift apart as the layout changes.
 export const MOBILE_ACTION_BUTTONS = [
+  { action: "weaponCycle", label: "GUN", x: 470, y: 340, radius: 46 },
+  { action: "grenade", label: "BOMB", x: 470, y: 448, radius: 46 },
   { action: "special1", label: "EXTRA 1", x: 580, y: 340, radius: 48 },
   { action: "special2", label: "EXTRA 2", x: 680, y: 340, radius: 48 },
   { action: "special3", label: "EXTRA 3", x: 780, y: 340, radius: 48 },
