@@ -55,12 +55,13 @@ try {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const heroStates = Object.values(scene?.heroPoseTextures || {});
     const enemyPoses = scene?.enemyPoseTextures || {};
-    const enemySources = Object.values(enemyPoses).map((poses) => poses.idle);
+    const enemySources = Object.values(scene?.enemyPoseSourceMap || {});
     return {
       heroes: heroStates.length,
       heroStatesComplete: heroStates.every((poses) => ["idle", "walk", "jump", "attack", "sit"].every((state) => !!poses[state])),
       enemies: Object.keys(enemyPoses).length,
-      enemySourcesUnique: new Set(enemySources).size === enemySources.length,
+      enemySourcesUnique: enemySources.length === 30 && enemySources.every(Boolean) &&
+        new Set(enemySources).size === enemySources.length,
       unmappedEnemyIds: enemyIds.filter((id) => !enemyPoses[id]),
       enemyStatesComplete: Object.values(enemyPoses).every((poses) =>
         ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
@@ -71,8 +72,8 @@ try {
   }, PREMIUM_ENEMY_ARCHETYPES.map(({ id }) => id));
   if (poseAudit.heroes !== 4 || !poseAudit.heroStatesComplete ||
       poseAudit.enemies !== 30 || !poseAudit.enemySourcesUnique ||
-      poseAudit.unmappedEnemyIds.length !== 2 || !poseAudit.enemyStatesComplete ||
-      poseAudit.bosses !== 5 || !poseAudit.bossStatesComplete) {
+      poseAudit.unmappedEnemyIds.sort().join(",") !== "astral-eclipse-summoner,frost-temple-breaker" ||
+      !poseAudit.enemyStatesComplete || poseAudit.bosses !== 5 || !poseAudit.bossStatesComplete) {
     throw new Error("Supplied hero/enemy/boss pose artwork did not load completely: " + JSON.stringify(poseAudit));
   }
 
