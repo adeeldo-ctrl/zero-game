@@ -1,7 +1,19 @@
 name: ZERO GAME Continuous Checks
 
 on:
-  # Run one consolidated verification when the final source/verification configuration changes.
+  # Run the consolidated verification for proposed game changes before merge.
+  pull_request:
+    paths:
+      - ".github/workflows/zero-game-ci.yml"
+      - ".github/workflows/zero-game-android.yml"
+      - "ZERO_GAME_FINAL_DELIVERY_LOCK.md"
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "ZERO_GAME_UPGRADE_MASTER_PLAN.md"
+  # Keep manual verification available and run after source changes land on main.
   workflow_dispatch:
   push:
     branches:
@@ -16,7 +28,6 @@ on:
       - "package.json"
       - "package-lock.json"
       - "ZERO_GAME_UPGRADE_MASTER_PLAN.md"
-      - "ZERO_GAME_FINAL_DELIVERY_LOCK.md"
 
 permissions:
   contents: read
