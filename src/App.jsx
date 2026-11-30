@@ -2583,9 +2583,6 @@ class ZeroGameScene extends Phaser.Scene {
       .setStrokeStyle(4, 0xffffff).setDepth(30);
     this.mobileControlDecorations = [this.joystickBase, joystickInner, this.joystickKnob];
     this.mobileControlVisuals = new Map();
-    // Weapon selection and grenade controls are added without moving existing actions.
-    this.createControl(470, 340, "GUN", "weaponCycle");
-    this.createControl(470, 448, "BOMB", "grenade");
     // All three EXTRA moves remain visible; the same layout also drives hit testing.
     MOBILE_ACTION_BUTTONS.forEach(({ x, y, label, action }) => {
       this.createControl(x, y, label, action);
@@ -5383,7 +5380,7 @@ class ZeroGameScene extends Phaser.Scene {
       callback: () => { if (grenade.active && fuse.active) fuse.setPosition(grenade.x + 3, grenade.y - 9); }
     });
     this.time.delayedCall(1050, () => {
-      if (followFuse?.getProgress) followFuse.remove();
+      followFuse?.remove(false);
       if (!grenade.active) { if (fuse.active) fuse.destroy(); return; }
       const blastX = grenade.x, blastY = grenade.y;
       grenade.destroy();
