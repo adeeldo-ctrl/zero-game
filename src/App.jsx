@@ -527,7 +527,6 @@ class ZeroGameScene extends Phaser.Scene {
       up: Phaser.Input.Keyboard.KeyCodes.UP,
       attack: Phaser.Input.Keyboard.KeyCodes.X,
       super: Phaser.Input.Keyboard.KeyCodes.Z,
-      cyclePower: Phaser.Input.Keyboard.KeyCodes.C,
       cycleWeapon: Phaser.Input.Keyboard.KeyCodes.Q,
       grenade: Phaser.Input.Keyboard.KeyCodes.G,
       special1: Phaser.Input.Keyboard.KeyCodes.ONE,
@@ -2414,7 +2413,7 @@ class ZeroGameScene extends Phaser.Scene {
       fontSize: "12px", color: "#d9f6ff", fontStyle: "bold"
     }).setDepth(21);
 
-    this.powerLabel = this.add.text(640, 19, "POWER: FIRE • P1/20 [C]", { fontSize: "13px", color: "#ffb45e", fontStyle: "bold" }).setDepth(21);
+    this.powerLabel = this.add.text(640, 19, "GUNS: Q / MOBILE GUN", { fontSize: "12px", color: "#ffcf7a", fontStyle: "bold" }).setDepth(21);
     this.weaponLabel = this.add.text(480, 62, "WEAPON: PISTOL [Q]", { fontSize: "11px", color: "#ffd36b", fontStyle: "bold" }).setOrigin(0.5, 0).setDepth(22).setInteractive({ useHandCursor: true });
     this.weaponLabel.on("pointerdown", () => this.cycleWeapon());
     this.enemyLabel = this.add.text(
@@ -5252,7 +5251,7 @@ class ZeroGameScene extends Phaser.Scene {
     this.nextWeaponFireAt = now + weapon.cooldown;
     const muzzleX = this.hero.x + this.facing * 42;
     const muzzleY = this.hero.y - 12;
-    const salvoId = weapon.id === "shotgun" ? now : null;
+    const salvoId = weapon.id === "shotgun" || weapon.id === "flame" ? now : null;
     weapon.spread.forEach((spreadAngle) => {
       const projectile = this.projectiles.create(muzzleX, muzzleY, "shot-fire");
       projectile.setTint(weapon.tint).setScale(weapon.scale).setDepth(17);
@@ -5411,7 +5410,6 @@ class ZeroGameScene extends Phaser.Scene {
         Phaser.Math.Distance.Between(this.hero.x, this.hero.y, this.treasureChest.x, this.treasureChest.y) < 58) {
       this.openTreasureChest();
     }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.cyclePower) || this.consumeMobileAction("cyclePower")) this.cyclePower();
     if (Phaser.Input.Keyboard.JustDown(this.keys.cycleWeapon) || this.touch.weaponCycle || this.consumeMobileAction("weaponCycle")) {
       this.cycleWeapon();
       this.touch.weaponCycle = false;
