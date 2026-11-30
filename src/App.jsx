@@ -29,35 +29,12 @@ import { createGameAudio } from "./gameAudio";
 
 const APPROVED_ENEMY_ART = Object.fromEntries(rigRoster.enemies.map(({ id }) => [id, true]));
 const heroPoseFiles = import.meta.glob("../new heros orignal/*.jpg", { eager: true, query: "?url", import: "default" });
-const enemyPoseFiles = import.meta.glob("../new enemy/*.jpg", { eager: true, query: "?url", import: "default" });
-const bossPoseFiles = import.meta.glob("../bosses/*.jpg", { eager: true, query: "?url", import: "default" });
-const orderedPoseAssets = (assets) => Object.entries(assets).sort(([a], [b]) => {
-  const numberOf = (path) => Number(path.match(/\((\d+)\)\.jpg$/)?.[1] || 0);
-  return numberOf(a) - numberOf(b);
-});
 const HERO_POSE_SHEETS = [
   { id: "ryo", source: heroPoseFiles["../new heros orignal/hero (1).jpg"], columns: 5, rows: 1 },
   { id: "mei", source: heroPoseFiles["../new heros orignal/hero (2).jpg"], columns: 5, rows: 1 },
   { id: "kairo", source: heroPoseFiles["../new heros orignal/hero (3).jpg"], columns: 5, rows: 1 },
   { id: "volt", source: heroPoseFiles["../new heros orignal/hero (4).jpg"], columns: 5, rows: 1 },
 ];
-const enemyPoseEntries = orderedPoseAssets(enemyPoseFiles);
-// The 30 supplied enemy pose strips are each assigned once, in roster order.
- // Do not wrap with modulo: the final two roster identities keep their own
- // distinct original PNG-backed Rigby rigs instead of reusing another enemy's art.
-const ENEMY_POSE_SHEETS = rigRoster.enemies
-  .slice(0, enemyPoseEntries.length)
-  .map((enemy, index) => ({
-    id: enemy.id,
-    sourcePath: enemyPoseEntries[index]?.[0],
-    source: enemyPoseEntries[index]?.[1],
-    columns: 4,
-    rows: 1,
-  }))
-  .filter(({ source }) => source);
-const BOSS_POSE_SHEETS = orderedPoseAssets(bossPoseFiles).slice(0, 5)
-  .map(([, source], index) => ({ id: rigRoster.bosses[index]?.id, source, columns: 4, rows: 1 }))
-  .filter(({ id, source }) => id && source);
 const HERO_ANIMATION_SHEETS = [
   { id: "ryo", source: heroRyoAnimationSheet, data: heroRyoAnimationData },
   { id: "kairo", source: heroKairoAnimationSheet, data: heroKairoAnimationData },
