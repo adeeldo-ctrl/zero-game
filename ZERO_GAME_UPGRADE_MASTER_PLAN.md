@@ -1261,3 +1261,13 @@ This follow-up is now part of the active delivery scope and supersedes any older
 - PR #10 consolidated CI run `46879800464` passed. PR #11 consolidated CI run `46881292111` passed. PR #12 consolidated CI run `46882307052` passed. Main-branch consolidated CI for `ff167a440a811a2983334b3c26e457595886d30f`, run `46883328879`, also passed.
 - No APK was built. No physical Android device test is claimed.
 - **Next remaining delivery work:** finish the approved distinct effects/audio acceptance and then perform the one final consolidated verification and signed Android Release APK build. Do not generate interim APKs.
+
+
+### Layered soundtrack arrangement follow-up — 2026-12-02
+
+- PR #13 merged into `main` as `88ec6a604c74c9a5a45db9d2bc065f5261e41581`.
+- `src/gameAudio.js` now layers melody, chord voicings, bass and synthesized percussion, with track-specific arrangement behavior for menu, stage, boss, victory and defeat music.
+- Added deterministic tests for arrangement structure, backbeat, boss accents and victory melody.
+- Consolidated CI run `46887599855` passed: automated tests, lint, Android configuration validation, 32-enemy/five-boss PNG validation, web build and Chromium campaign smoke.
+- This improves the existing procedural soundtrack but does not satisfy the full final audio lock yet: synthesized audio remains, and original/properly licensed audio assets plus distinct SFX identities still need completion and validation. No physical Android audio test is claimed.
+- No APK was built. Next work must continue the outstanding audio/effects/boss acceptance without disturbing completed hero art, PNG rigs, gameplay controls or existing particles/projectiles.
