@@ -102,6 +102,7 @@ export function createGameAudio() {
   let musicIndex = 0;
   const pendingTimers = new Set();
   const activeOscillators = new Set();
+  const activeSources = new Set();
   const lastSoundAt = new Map();
 
   const schedule = (callback, delay) => {
@@ -192,6 +193,7 @@ export function createGameAudio() {
     output.gain.setValueAtTime(Math.max(0.0002, volume * 0.68), now + duration * 0.52);
     output.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     output.connect(masterOutput || context.destination);
+    let remainingOscillators = oscillators.length;
     oscillators.forEach((oscillator, index) => {
       oscillator.type = index === 0 ? settings.first : settings.second;
       oscillator.frequency.setValueAtTime(index === 0 ? frequency : frequency * 1.004, now);
@@ -201,12 +203,15 @@ export function createGameAudio() {
       oscillator.onended = () => {
         activeOscillators.delete(oscillator);
         oscillator.disconnect();
+        remainingOscillators -= 1;
+        if (remainingOscillators === 0) {
+          filter?.disconnect?.();
+          output.disconnect();
+        }
       };
       oscillator.start(now);
       oscillator.stop(now + duration + 0.03);
     });
-    output.onended = null;
-    schedule(() => output.disconnect(), Math.ceil((duration + 0.08) * 1000));
   };
 
   const noiseHit = (kind, duration, volume) => {
@@ -237,7 +242,9 @@ export function createGameAudio() {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     gain.connect(masterOutput || context.destination);
     source.connect(filter || gain);
+    activeSources.add(source);
     source.onended = () => {
+      activeSources.delete(source);
       source.disconnect();
       filter?.disconnect?.();
       gain.disconnect();
@@ -452,6 +459,10 @@ export function createGameAudio() {
       try { oscillator.stop(); } catch { /* It may already have ended. */ }
     }
     activeOscillators.clear();
+    for (const source of activeSources) {
+      try { source.stop(); } catch { /* It may already have ended. */ }
+    }
+    activeSources.clear();
     if (context?.state === "running") context.suspend().catch(() => {});
   };
 
