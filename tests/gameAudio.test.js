@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clampAudioVolume } from "../src/gameAudio.js";
+import { clampAudioVolume, getMusicArrangement } from "../src/gameAudio.js";
 
 test("audio volume is clamped between mute and full volume", () => {
   assert.equal(clampAudioVolume(-1), 0);
@@ -113,4 +113,28 @@ test("stopping audio clears queued notes and suspends active audio", async () =>
     globalThis.setTimeout = previous.setTimeout;
     globalThis.clearTimeout = previous.clearTimeout;
   }
+});
+
+test("music arrangements layer melody, harmony, bass and percussion across the bar", () => {
+  const opening = getMusicArrangement("stage-1", 0);
+  assert.equal(opening.chord, true);
+  assert.equal(opening.bass, true);
+  assert.equal(opening.kick, true);
+  assert.equal(opening.melody, true);
+
+  const backbeat = getMusicArrangement("stage-1", 2);
+  assert.equal(backbeat.snare, true);
+  assert.equal(backbeat.chord, false);
+
+  const offbeat = getMusicArrangement("stage-1", 3);
+  assert.equal(offbeat.bass, true);
+  assert.equal(offbeat.hat, true);
+
+  const bossAccent = getMusicArrangement("boss", 3);
+  assert.equal(bossAccent.accent, true);
+  assert.equal(bossAccent.snare, false);
+
+  const victory = getMusicArrangement("victory", 7);
+  assert.equal(victory.melody, true);
+  assert.equal(victory.accent, false);
 });

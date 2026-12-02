@@ -38,6 +38,23 @@ export function getBossThemeSequence(bossIndex) {
   return [...BOSS_THEME_SEQUENCES[index]];
 }
 
+export function getMusicArrangement(trackType, step) {
+  const position = Math.max(0, Math.floor(Number(step) || 0)) % 8;
+  const boss = trackType === "boss";
+  const victory = trackType === "victory";
+  const defeat = trackType === "defeat";
+  return {
+    position,
+    chord: position === 0 || position === 4,
+    bass: position === 0 || position === 3 || position === 4 || position === 7,
+    kick: position === 0 || position === 4,
+    snare: !boss && !defeat && (position === 2 || position === 6),
+    hat: position % 2 === 1,
+    melody: victory || boss || position % 2 === 0 || position === 7,
+    accent: boss ? position === 0 || position === 3 : victory ? position === 0 || position === 4 : false,
+  };
+}
+
 export function clampAudioVolume(value) {
   return Math.max(0, Math.min(1, Number(value) || 0));
 }
@@ -205,6 +222,7 @@ export function createGameAudio() {
       if (generation !== musicGeneration || !musicEnabled || !context) return;
       const bossTrack = activeTrack.startsWith("boss-");
       const stageTrack = activeTrack.startsWith("stage-");
+      const defeat = activeTrack === "defeat";
       const trackIndex = Number(activeTrack.split("-")[1]) || 0;
       const worldIndex = trackIndex;
       const notes = bossTrack ? getBossThemeSequence(worldIndex)
@@ -213,30 +231,58 @@ export function createGameAudio() {
             : activeTrack === "victory" ? victoryTheme
               : activeTrack === "defeat" ? defeatTheme
                 : worldThemes[worldIndex % worldThemes.length];
-      const name = notes[musicIndex % notes.length];
-      const frequency = NOTE_FREQUENCIES[name] || 130.81;
-      const beat = musicIndex % 4;
-      const lowRoot = NOTE_FREQUENCIES[notes[0]] || NOTE_FREQUENCIES.C3;
-      const wave = bossTrack ? "sawtooth" : activeTrack === "defeat" ? "sine"
-        : activeTrack === "menu" || activeTrack === "victory" ? "triangle" : "sine";
-      const leadVolume = bossTrack ? 0.04 : activeTrack === "victory" ? 0.044 : activeTrack === "defeat" ? 0.026 : 0.032;
-      tone(frequency, bossTrack ? 0.29 : 0.24, wave, leadVolume * musicVolume);
-      if (beat === 0 || beat === 2) {
-        tone(frequency * (bossTrack ? 1.5 : 1.25), bossTrack ? 0.18 : 0.16,
-          bossTrack ? "square" : "triangle", 0.014 * musicVolume);
-        tone(frequency * (bossTrack ? 2 : 1.5), 0.24, "sine", 0.009 * musicVolume);
+      const trackType = bossTrack ? "boss" : activeTrack;
+      const arrangement = getMusicArrangement(trackType, musicIndex);
+      const noteName = notes[musicIndex % notes.length];
+      const frequency = NOTE_FREQUENCIES[noteName] || 130.81;
+      const root = NOTE_FREQUENCIES[notes[0]] || NOTE_FREQUENCIES.C3;
+      const phraseStep = musicIndex % 16;
+      const phraseBar = Math.floor(musicIndex / 8) % 4;
+      const isMinor = bossTrack || activeTrack === "defeat" || trackIndex % 3 === 1;
+      const third = isMinor ? 1.2 : 1.25;
+      const fifth = 1.5;
+      const seventh = isMinor ? 1.78 : 1.875;
+      const leadWave = bossTrack ? "sawtooth"
+        : activeTrack === "defeat" ? "sine"
+          : activeTrack === "menu" || activeTrack === "victory" ? "triangle" : "sine";
+      const leadLength = bossTrack ? 0.22 : activeTrack === "victory" ? 0.2 : 0.17;
+      const leadLevel = (bossTrack ? 0.032 : activeTrack === "victory" ? 0.034 : activeTrack === "defeat" ? 0.021 : 0.026) * musicVolume;
+
+      // A real multi-part arrangement: melodic line, chord voicings, bass groove,
+      // and a restrained synthesized drum pattern instead of a single beep loop.
+      if (arrangement.melody) {
+        tone(frequency, leadLength, leadWave, leadLevel);
+        if (arrangement.accent) tone(frequency * 2, 0.11, "triangle", leadLevel * 0.32);
       }
-      if (beat === 0) {
-        tone(lowRoot / 2, 0.34, "sine", 0.024 * musicVolume);
-        tone(58, 0.12, "sine", 0.016 * musicVolume);
+      if (arrangement.chord) {
+        const chordRoot = root * (phraseBar === 2 ? 1.125 : phraseBar === 3 ? 0.944 : 1);
+        const chordLevel = 0.009 * musicVolume * (bossTrack ? 0.85 : 1);
+        tone(chordRoot, 0.36, "triangle", chordLevel);
+        tone(chordRoot * third, 0.32, "sine", chordLevel * 0.9);
+        tone(chordRoot * fifth, 0.34, "sine", chordLevel * 0.82);
+        if (!defeat) tone(chordRoot * seventh, 0.24, "triangle", chordLevel * 0.45);
       }
-      if (beat === 2) {
-        tone(lowRoot * 0.75, 0.24, "sine", 0.016 * musicVolume);
-        tone(76, 0.09, "sine", 0.011 * musicVolume);
+      if (arrangement.bass) {
+        const bassRoot = root / 2 * (phraseStep === 7 ? 1.5 : 1);
+        tone(bassRoot, 0.28, "sine", 0.025 * musicVolume);
+        if (phraseStep === 0 || phraseStep === 4) tone(bassRoot / 2, 0.16, "sine", 0.012 * musicVolume);
       }
-      if (beat === 1 || beat === 3) tone(1480, 0.035, "square", 0.0035 * musicVolume);
+      if (arrangement.kick) {
+        tone(bossTrack ? 48 : 54, 0.105, "sine", 0.021 * musicVolume);
+        tone(bossTrack ? 92 : 104, 0.055, "triangle", 0.008 * musicVolume);
+      }
+      if (arrangement.snare) {
+        tone(bossTrack ? 190 : 220, 0.065, "square", 0.006 * musicVolume);
+        tone(740, 0.035, "triangle", 0.003 * musicVolume);
+      }
+      if (arrangement.hat) {
+        tone(bossTrack ? 1850 : 1480, 0.025, "square", 0.0028 * musicVolume);
+      }
+      if (bossTrack && arrangement.position === 6) {
+        tone(frequency * 0.75, 0.12, "sawtooth", 0.008 * musicVolume);
+      }
       musicIndex++;
-      musicTimer = schedule(step, bossTrack ? 300 : activeTrack === "menu" ? 320 : stageTrack ? 238 + (trackIndex % 4) * 7 : 255);
+      musicTimer = schedule(step, bossTrack ? 280 : activeTrack === "menu" ? 300 : stageTrack ? 228 + (trackIndex % 4) * 6 : 240);
     };
     step();
   };
