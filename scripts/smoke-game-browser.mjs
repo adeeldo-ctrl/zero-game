@@ -594,6 +594,10 @@ try {
     scene.stageTransitionActive = false;
     scene.chanceLossInProgress = false;
     scene.gameOver = false;
+    // Rebase the synthetic final hit to one heart so unrelated live campaign
+    // collisions between browser waits cannot make this state-machine check flaky.
+    scene.health = 1;
+    scene.chances = 3;
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
     scene.hero.setVelocity(0, 0);
