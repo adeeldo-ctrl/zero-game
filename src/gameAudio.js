@@ -1,4 +1,6 @@
 
+const MENU_TRACK_URL = new URL("./assets/audio/menu-loop.ogg", import.meta.url).href;
+
 export function getStageThemeSequence(stageNumber) {
   const stage = Math.max(1, Math.min(50, Math.floor(Number(stageNumber) || 1)));
   const worldIndex = Math.floor((stage - 1) / 5);
@@ -100,6 +102,28 @@ export function createGameAudio() {
   let musicTimer = null;
   let musicGeneration = 0;
   let musicIndex = 0;
+  let menuAudio = null;
+  const getMenuAudio = () => {
+    if (!menuAudio) {
+      menuAudio = new Audio(MENU_TRACK_URL);
+      menuAudio.loop = true;
+      menuAudio.preload = "auto";
+    }
+    return menuAudio;
+  };
+  const startMenuAudio = () => {
+    if (!musicEnabled) return;
+    const audio = getMenuAudio();
+    audio.volume = musicVolume;
+    if (audio.paused) audio.play()?.catch?.(() => {});
+  };
+  const pauseMenuAudio = (reset = false) => {
+    if (!menuAudio) return;
+    menuAudio.pause();
+    if (reset) {
+      try { menuAudio.currentTime = 0; } catch { /* Metadata may not be loaded yet. */ }
+    }
+  };
   const pendingTimers = new Set();
   const activeOscillators = new Set();
   const activeSources = new Set();
@@ -341,7 +365,7 @@ export function createGameAudio() {
   const victoryTheme = ["C4", "E4", "G4", "C5", "B4", "C5", "E5", "C5"];
   const defeatTheme = ["E4", "D4", "C4", "G3", "E3", "D3", "C3", "C3"];
   const scheduleMusic = () => {
-    if (!musicEnabled || !context || musicTimer) return;
+    if (activeTrack === "menu" || !musicEnabled || !context || musicTimer) return;
     const generation = musicGeneration;
     const step = () => {
       musicTimer = null;
@@ -410,23 +434,32 @@ export function createGameAudio() {
     activeTrack = track;
     musicIndex = 0;
     if (musicTimer) { clearTimeout(musicTimer); pendingTimers.delete(musicTimer); musicTimer = null; }
+    if (track === "menu") {
+      if (musicEnabled) startMenuAudio();
+      return;
+    }
+    pauseMenuAudio(true);
     if (musicEnabled) scheduleMusic();
   };
 
   const unlock = () => {
     ensureContext();
-    scheduleMusic();
+    if (activeTrack === "menu") startMenuAudio();
+    else scheduleMusic();
   };
 
   const setMusicEnabled = (enabled) => {
     musicGeneration++;
     musicEnabled = !!enabled;
     localStorage.setItem("zero_game_music", musicEnabled ? "on" : "off");
-    if (!musicEnabled && musicTimer) {
-      clearTimeout(musicTimer);
-      pendingTimers.delete(musicTimer);
-      musicTimer = null;
-    } else if (musicEnabled) {
+    if (!musicEnabled) {
+      pauseMenuAudio();
+      if (musicTimer) {
+        clearTimeout(musicTimer);
+        pendingTimers.delete(musicTimer);
+        musicTimer = null;
+      }
+    } else {
       unlock();
     }
     return musicEnabled;
@@ -440,6 +473,7 @@ export function createGameAudio() {
 
   const setMusicVolume = (value) => {
     musicVolume = clampAudioVolume(value);
+    if (menuAudio) menuAudio.volume = musicVolume;
     localStorage.setItem("zero_game_music_volume", String(musicVolume));
     return musicVolume;
   };
@@ -451,6 +485,7 @@ export function createGameAudio() {
   };
 
   const stop = () => {
+    pauseMenuAudio(true);
     musicGeneration++;
     musicIndex = 0;
     for (const timer of pendingTimers) clearTimeout(timer);

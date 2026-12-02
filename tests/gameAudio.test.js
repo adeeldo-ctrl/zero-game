@@ -151,3 +151,63 @@ test("original arcade score uses a 16-step four-chord groove", () => {
   assert.equal(getMusicArrangement("stage-1", 16).position, 0);
   assert.equal(getMusicArrangement("stage-1", 16).chord, true);
 });
+
+
+test("CC0 menu music loops and follows mute, volume, and track changes", async () => {
+  const { createGameAudio } = await import("../src/gameAudio.js");
+  const previous = {
+    Audio: globalThis.Audio,
+    localStorage: globalThis.localStorage,
+    window: globalThis.window,
+  };
+  const values = new Map();
+  const instances = [];
+  class FakeAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.preload = "";
+      this.volume = 1;
+      this.paused = true;
+      this.currentTime = 0;
+      this.playCalls = 0;
+      this.pauseCalls = 0;
+      instances.push(this);
+    }
+    play() { this.paused = false; this.playCalls += 1; return Promise.resolve(); }
+    pause() { this.paused = true; this.pauseCalls += 1; }
+  }
+  globalThis.Audio = FakeAudio;
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+  };
+  try {
+    const audio = createGameAudio();
+    audio.setMusicVolume(0.4);
+    audio.playMenuTheme();
+    assert.equal(instances.length, 1);
+    assert.equal(instances[0].loop, true);
+    assert.equal(instances[0].volume, 0.4);
+    assert.equal(instances[0].playCalls, 1);
+
+    audio.setMusicEnabled(false);
+    assert.equal(instances[0].paused, true);
+    audio.setMusicEnabled(true);
+    assert.equal(instances[0].paused, false);
+    assert.equal(instances[0].playCalls, 2);
+
+    audio.playWorldTheme(0);
+    assert.equal(instances[0].paused, true);
+    assert.equal(instances[0].currentTime, 0);
+    audio.stop();
+  } finally {
+    if (previous.Audio === undefined) delete globalThis.Audio;
+    else globalThis.Audio = previous.Audio;
+    if (previous.localStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previous.localStorage;
+    if (previous.window === undefined) delete globalThis.window;
+    else globalThis.window = previous.window;
+  }
+});
