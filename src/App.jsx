@@ -2641,21 +2641,45 @@ class ZeroGameScene extends Phaser.Scene {
     this.menuObjects.push(shade, heading, sub, tokenInfo);
     HEROES.forEach((hero, index) => {
       const x = 132 + index * 232;
-      const card = this.add.rectangle(x, 295, 216, 390, 0x142b49, 0.98).setStrokeStyle(3, hero.accent).setDepth(61).setInteractive({ useHandCursor: true });
-      const glow = this.add.circle(x, 190, 68, hero.accent, 0.1).setStrokeStyle(2, hero.accent, 0.68).setDepth(62);
-      const visual = this.createHeroVisual(x, 198, hero.id);
-      // Use each hero's authored sprite sheet in the selection cards; never expose the legacy rig.
+      const card = this.add.rectangle(x, 296, 216, 398, 0x142b49, 0.98)
+        .setStrokeStyle(3, hero.accent).setDepth(61).setInteractive({ useHandCursor: true });
+      // The authored PNG hero is the only character artwork in the card.
+      // No floating crest, pointer, or pulsing marker is placed above it.
+      const visual = this.createHeroVisual(x, 188, hero.id);
       this.applyHeroLook(visual, hero);
-      visual.setDepth(63).setScale(0.9);
-      const name = this.add.text(x, 258, hero.name.toUpperCase(), { fontSize: "20px", color: "#ffffff", fontStyle: "bold" }).setOrigin(0.5).setDepth(64);
-      const title = this.add.text(x, 285, hero.title, { fontSize: "11px", color: "#9feaff", fontStyle: "bold", align: "center", wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 30 }).setOrigin(0.5, 0).setDepth(64);
-      const description = this.add.text(x, 319, hero.description, { fontSize: "10px", color: "#d4e5f6", align: "center", lineSpacing: 2, wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 44 }).setOrigin(0.5, 0).setDepth(64);
-      const power = this.add.text(x, 368, hero.superPower.toUpperCase(), { fontSize: "12px", color: "#ffe17a", fontStyle: "bold", align: "center", wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 20 }).setOrigin(0.5, 0).setDepth(64);
-      const moves = this.add.text(x, 393, hero.specialMoves.map(move => move.name).join("\n"), { fontSize: "9px", color: "#d7eaff", align: "center", lineSpacing: 2, wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 54 }).setOrigin(0.5, 0).setDepth(64);
-      const choose = this.add.text(x, 463, "SELECT HERO", { fontSize: "12px", color: "#ffffff", backgroundColor: "#126d7b", padding: { x: 14, y: 7 }, fontStyle: "bold" }).setOrigin(0.5).setDepth(64).setInteractive({ useHandCursor: true });
-      this.menuObjects.push(card, glow, visual, name, title, description, power, moves, choose);
-      this.tweens.add({ targets: visual, y: 210, angle: index % 2 ? 1.5 : -1.5, duration: 760 + index * 120, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
-      this.tweens.add({ targets: glow, scale: 1.16, alpha: 0.2, duration: 900 + index * 100, yoyo: true, repeat: -1 });
+      visual.setDepth(63).setScale(0.84);
+      const name = this.add.text(x, 249, hero.name.toUpperCase(), {
+        fontSize: "19px", color: "#ffffff", fontStyle: "bold",
+        align: "center", fixedWidth: 188, fixedHeight: 25
+      }).setOrigin(0.5, 0).setDepth(64);
+      const title = this.add.text(x, 278, hero.title, {
+        fontSize: "11px", color: "#9feaff", fontStyle: "bold",
+        align: "center", wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 30
+      }).setOrigin(0.5, 0).setDepth(64);
+      const description = this.add.text(x, 312, hero.description, {
+        fontSize: "10px", color: "#e1edf8", align: "center",
+        lineSpacing: 3, wordWrap: { width: 184, useAdvancedWrap: true },
+        fixedWidth: 188, fixedHeight: 48
+      }).setOrigin(0.5, 0).setDepth(64);
+      const power = this.add.text(x, 365, hero.superPower.toUpperCase(), {
+        fontSize: "11px", color: "#ffe17a", fontStyle: "bold",
+        align: "center", wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 22
+      }).setOrigin(0.5, 0).setDepth(64);
+      const moves = this.add.text(x, 392, hero.specialMoves.map(move => move.name).join("\n"), {
+        fontSize: "9px", color: "#d7eaff", align: "center",
+        lineSpacing: 3, wordWrap: { width: 188 }, fixedWidth: 188, fixedHeight: 62
+      }).setOrigin(0.5, 0).setDepth(64);
+      const choose = this.add.text(x, 469, "SELECT HERO", {
+        fontSize: "12px", color: "#ffffff", backgroundColor: "#126d7b",
+        padding: { x: 14, y: 7 }, fontStyle: "bold"
+      }).setOrigin(0.5).setDepth(64).setInteractive({ useHandCursor: true });
+      [card, visual, name, title, description, power, moves, choose].forEach((item) =>
+        item.setData("heroSelectionCard", hero.id)
+      );
+      description.setData("heroSelectionDescription", true);
+      this.menuObjects.push(card, visual, name, title, description, power, moves, choose);
+      this.tweens.add({ targets: visual, y: 193, angle: index % 2 ? 1 : -1,
+        duration: 900 + index * 100, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
       const select = () => {
         if (this.heroSelectionLocked) return;
         if (!this.spendToken()) {

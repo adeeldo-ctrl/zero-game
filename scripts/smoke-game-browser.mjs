@@ -218,6 +218,45 @@ try {
       item.active && item.type === "Text" && item.text === "SELECT HERO"
     );
   }, undefined, { timeout: 10000 });
+  const heroCardLayout = await page.evaluate(() => {
+    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
+    const cardIds = [...new Set(scene.menuObjects
+      .map((item) => item.getData("heroSelectionCard"))
+      .filter(Boolean))];
+    const cards = cardIds.map((id) => {
+      const elements = scene.menuObjects.filter((item) =>
+        item.getData("heroSelectionCard") === id
+      );
+      const visual = elements.find((item) => item.type === "Container");
+      const sprite = visual?.getData("heroSprite");
+      const textItems = elements.filter((item) => item.type === "Text");
+      const overlaps = [];
+      for (let i = 0; i < textItems.length; i++) {
+        for (let j = i + 1; j < textItems.length; j++) {
+          const a = textItems[i].getBounds(), b = textItems[j].getBounds();
+          if (Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+              Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top)) {
+            overlaps.push([textItems[i].text, textItems[j].text]);
+          }
+        }
+      }
+      return {
+        id,
+        textCount: textItems.length,
+        overlaps,
+        spriteVisible: !!sprite?.visible && sprite.texture.key === `hero-animation-${id}`,
+        visibleLegacyParts: (visual?.getData("heroRigParts") || []).filter((part) => part.visible).length,
+      };
+    });
+    return { cards, chooseButtons: scene.menuObjects.filter((item) =>
+      item.type === "Text" && item.text === "SELECT HERO"
+    ).length };
+  });
+  if (heroCardLayout.cards.length !== 4 || heroCardLayout.chooseButtons !== 4 ||
+      heroCardLayout.cards.some((card) => card.textCount !== 6 || card.overlaps.length ||
+        !card.spriteVisible || card.visibleLegacyParts)) {
+    throw new Error("Hero selection cards are not clean/readable: " + JSON.stringify(heroCardLayout));
+  }
   const heroSelectPoint = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const target = scene.menuObjects.find((item) => item.active && item.type === "Text" && item.text === "SELECT HERO");
@@ -555,6 +594,10 @@ try {
     scene.stageTransitionActive = false;
     scene.chanceLossInProgress = false;
     scene.gameOver = false;
+    // Rebase the synthetic final hit to one heart so unrelated live campaign
+    // collisions between browser waits cannot make this state-machine check flaky.
+    scene.health = 1;
+    scene.chances = 3;
     scene.hero.setPosition(300, 450);
     scene.hero.body.reset(300, 450);
     scene.hero.setVelocity(0, 0);
