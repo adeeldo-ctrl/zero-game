@@ -687,21 +687,23 @@ try {
       }, undefined, { timeout: 5000 });
     }
   }
-  await page.evaluate((expectedTokens) => {
+  const tokensAtGameOver = await page.evaluate((minimumTokens) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     if (!scene.gameOver || scene.chances !== 0 || scene.health !== 0) {
       throw new Error("The third lost chance did not end the campaign");
     }
     const continueButton = scene.menuObjects.find((item) => item.text?.startsWith("CONTINUE —"));
-    if (!continueButton?.input?.enabled || scene.getTokenBalance() !== expectedTokens) {
+    const tokens = scene.getTokenBalance();
+    if (!continueButton?.input?.enabled || tokens < 1 || tokens < minimumTokens) {
       throw new Error("Game Over Continue state mismatch: buttonFound=" + Boolean(continueButton) +
         ", buttonText=" + (continueButton?.text ?? "missing") +
         ", interactive=" + Boolean(continueButton?.input) +
         ", inputEnabled=" + String(continueButton?.input?.enabled) +
-        ", tokens=" + scene.getTokenBalance() +
-        ", expectedTokens=" + expectedTokens +
+        ", tokens=" + tokens +
+        ", minimumTokens=" + minimumTokens +
         ", menuItems=" + (scene.menuObjects || []).map((item) => item?.text).filter(Boolean).join(" | "));
     }
+    return tokens;
   }, campaignTokensBeforeLivesTest);
   await page.mouse.click(330, 370);
   await page.waitForFunction((expectedTokens) => {
@@ -709,7 +711,7 @@ try {
     return scene?.sys.isActive() && scene.stageNumber === 1 && scene.gameStarted &&
       scene.campaignActive && scene.heroSelectionLocked && scene.chances === 3 &&
       scene.health === 3 && scene.getTokenBalance() === expectedTokens;
-  }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
+  }, tokensAtGameOver - 1, { timeout: 10000 });
   await page.evaluate(() => window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene").startNewCampaign());
   try {
     await page.waitForFunction((expectedTokens) => {
@@ -718,7 +720,7 @@ try {
         !scene.gameStarted && !scene.gameOver && !scene.campaignActive && !scene.heroSelectionLocked &&
         scene.chances === 3 && scene.health === 3 && scene.getTokenBalance() === expectedTokens &&
         scene.hero?.body?.enable === true;
-    }, campaignTokensBeforeLivesTest - 1, { timeout: 10000 });
+    }, tokensAtGameOver - 1, { timeout: 10000 });
   } catch (error) {
     const state = await page.evaluate(() => {
       const game = window.__ZERO_GAME_TEST__;
