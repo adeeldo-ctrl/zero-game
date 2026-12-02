@@ -41,3 +41,15 @@
 ## Signing note
 
 The release workflow generated a one-time signing key and did not retain the private keystore. This APK is signed and installable, but a future update built with a different signing key may require uninstalling this APK before installing the update.
+
+
+## Superseding current-source status — 2026-12-02
+
+The historical APK information above refers to an earlier source state and is **not** the final APK for the current upgraded source. It must not be reused as the current delivery artifact.
+
+- Current source includes PR #14 merged to `main`: `3ba9b751c169f43edd74c9cf3533c61440fd3219`.
+- PR #14 consolidated CI run `46893549250` passed automated tests, lint, Android configuration validation, 32-enemy/five-boss PNG validation, web build and Chromium campaign smoke.
+- Audio work now has a richer original synthesized arrangement and additional synthesized impact layers. No external recorded/licensed audio pack has been downloaded or integrated; `src/assets/audio/menu.wav` remains an empty placeholder at the time of inspection.
+- Latest main-branch checks for the merge and subsequent documentation updates are running; do not report them as passed until complete.
+- The current-source final delivery lock remains open for the remaining audio acceptance and any outstanding integrated acceptance. No new APK has been built from this current source. No physical Android handset/audio test is claimed.
+- Do not use the historical APK hash or artifact as a substitute for the eventual final Release APK built from the fully verified current source.
