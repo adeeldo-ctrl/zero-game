@@ -46,35 +46,19 @@ try {
   }
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.sys.isActive() &&
-      Object.keys(scene.heroPoseTextures || {}).length === 4 &&
-      Object.keys(scene.enemyPoseTextures || {}).length === 30 &&
-      Object.keys(scene.bossPoseTextures || {}).length === 5;
+    return scene?.sys.isActive() && Object.keys(scene.heroPoseTextures || {}).length === 4;
   }, undefined, { timeout: 15000 });
-  const poseAudit = await page.evaluate((enemyIds) => {
-    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    const heroStates = Object.values(scene?.heroPoseTextures || {});
-    const enemyPoses = scene?.enemyPoseTextures || {};
-    const enemySources = Object.values(scene?.enemyPoseSourceMap || {});
+  const heroPoseAudit = await page.evaluate(() => {
+    const heroStates = Object.values(window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.heroPoseTextures || {});
     return {
       heroes: heroStates.length,
-      heroStatesComplete: heroStates.every((poses) => ["idle", "walk", "jump", "attack", "sit"].every((state) => !!poses[state])),
-      enemies: Object.keys(enemyPoses).length,
-      enemySourcesUnique: enemySources.length === 30 && enemySources.every(Boolean) &&
-        new Set(enemySources).size === enemySources.length,
-      unmappedEnemyIds: enemyIds.filter((id) => !enemyPoses[id]),
-      enemyStatesComplete: Object.values(enemyPoses).every((poses) =>
-        ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
-      bosses: Object.keys(scene?.bossPoseTextures || {}).length,
-      bossStatesComplete: Object.values(scene?.bossPoseTextures || {}).every((poses) =>
-        ["idle", "walk", "jump", "attack", "defeat"].every((state) => !!poses[state])),
+      heroStatesComplete: heroStates.every((poses) =>
+        ["idle", "walk", "jump", "attack", "sit"].every((state) => !!poses[state])
+      ),
     };
-  }, PREMIUM_ENEMY_ARCHETYPES.map(({ id }) => id));
-  if (poseAudit.heroes !== 4 || !poseAudit.heroStatesComplete ||
-      poseAudit.enemies !== 30 || !poseAudit.enemySourcesUnique ||
-      poseAudit.unmappedEnemyIds.sort().join(",") !== "astral-eclipse-summoner,frost-temple-breaker" ||
-      !poseAudit.enemyStatesComplete || poseAudit.bosses !== 5 || !poseAudit.bossStatesComplete) {
-    throw new Error("Supplied hero/enemy/boss pose artwork did not load completely: " + JSON.stringify(poseAudit));
+  });
+  if (heroPoseAudit.heroes !== 4 || !heroPoseAudit.heroStatesComplete) {
+    throw new Error("Existing hero preview poses did not load: " + JSON.stringify(heroPoseAudit));
   }
 
   const characterIds = [
@@ -85,33 +69,33 @@ try {
     ...getPremiumEnemyRegion(1).enemies.map(({ id }) => id),
     "void-licorice-sniper",
   ])];
+  const activeBossIds = PREMIUM_BOSSES.map(({ id }) => id);
   if (characterIds.length !== 37 || new Set(characterIds).size !== 37) {
-    throw new Error("Expected 32 enemy rigs and five boss rigs in the full roster");
+    throw new Error("Expected 32 unique enemy rigs and five unique boss rigs");
   }
-  await page.waitForFunction((ids) => {
+  await page.waitForFunction(({ enemyIds, bossIds }) => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
     const cache = scene?.cache?.custom?.rigby2d;
-    return scene?.sys.isActive() && scene.activeEnemyIds?.length === ids.length &&
-      ids.every((id) => !!cache?.get(`enemy-rig-${id}`));
-  }, activeEnemyIds, { timeout: 15000 });
-  const rigAudit = await page.evaluate((ids) => {
-    const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    const cache = scene?.cache?.custom?.rigby2d;
+    return scene?.sys.isActive() && scene.activeEnemyIds?.length === enemyIds.length &&
+      enemyIds.every((id) => !!cache?.get(`enemy-rig-${id}`)?.skeleton) &&
+      bossIds.every((id) => !!cache?.get(`boss-rig-${id}`)?.skeleton);
+  }, { enemyIds: activeEnemyIds, bossIds: activeBossIds }, { timeout: 15000 });
+  const rigAudit = await page.evaluate(({ enemyIds, bossIds }) => {
+    const cache = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene")?.cache?.custom?.rigby2d;
     const missing = [];
     const missingClips = [];
     const invalidMeshes = [];
-    for (const id of ids) {
-      const isBoss = ids.indexOf(id) >= 32;
+    const inspectRig = (id, isBoss) => {
       const key = isBoss ? `boss-rig-${id}` : `enemy-rig-${id}`;
       const data = cache?.get(key);
       if (!data?.skeleton) {
         missing.push(key);
-        continue;
+        return;
       }
       const clips = data.skeleton.animations.map((animation) => animation.name);
       const required = isBoss
-        ? ["entrance", "idle", "locomotion", "jump", "fall", "land", "hit", "phase-change", "defeat", "signature"]
-        : ["idle", "locomotion", "jump", "fall", "land", "hit", "defeat",
+        ? ["entrance", "idle", "attack", "locomotion", "jump", "fall", "land", "hit", "phase-change", "defeat", "signature"]
+        : ["idle", "attack", "locomotion", "jump", "fall", "land", "hit", "defeat",
           "idle-phone", "idle-scratch", "idle-comb", "idle-look-around", "idle-groom"];
       for (const clip of required) if (!clips.includes(clip)) missingClips.push(key + ":" + clip);
       if (!isBoss) {
@@ -132,11 +116,13 @@ try {
       if (!meshes.some((mesh) => Array.isArray(mesh.weights) && mesh.weights.length > 0)) {
         invalidMeshes.push(key);
       }
-    }
+    };
+    enemyIds.forEach((id) => inspectRig(id, false));
+    bossIds.forEach((id) => inspectRig(id, true));
     return { missing, missingClips, invalidMeshes };
-  }, activeEnemyIds);
+  }, { enemyIds: activeEnemyIds, bossIds: activeBossIds });
   if (rigAudit.missing.length || rigAudit.missingClips.length || rigAudit.invalidMeshes.length) {
-    throw new Error("Rigby2D roster integration failed: " + JSON.stringify(rigAudit));
+    throw new Error("PNG-backed Rigby2D character integration failed: " + JSON.stringify(rigAudit));
   }
 
   const ambientAwareness = await page.evaluate(() => {
@@ -246,23 +232,35 @@ try {
   }, undefined, { timeout: 5000 });
   await page.waitForFunction(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    return scene?.enemies?.getChildren().some((enemy) =>
-      enemy.active && !enemy.getData("isBoss") && enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite")
-    );
+    return scene?.enemies?.getChildren().some((enemy) => {
+      const sprite = enemy.getData("visual")?.getData("authoredSprite");
+      return enemy.active && !enemy.getData("isBoss") &&
+        sprite?.getData("rigbySkeleton") === true && !!sprite.skeleton;
+    });
   }, undefined, { timeout: 7000 });
-  const enemyPoseMotion = await page.evaluate(() => {
+  const enemyRigMotion = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-    const enemy = scene.enemies.getChildren().find((entry) => entry.active && !entry.getData("isBoss"));
+    const enemy = scene.enemies.getChildren().find((entry) => {
+      const sprite = entry.getData("visual")?.getData("authoredSprite");
+      return entry.active && !entry.getData("isBoss") && sprite?.getData("rigbySkeleton") === true;
+    });
     const sprite = enemy?.getData("visual")?.getData("authoredSprite");
-    if (!sprite?.getData("poseSheetSprite")) throw new Error("No supplied enemy pose sprite is active");
-    scene.playEnemyReactionAnimation(enemy, "move");
-    const walking = sprite.texture.key;
-    scene.playEnemyReactionAnimation(enemy, "attack");
-    const attacking = sprite.texture.key;
-    return { walking, attacking };
+    const bones = Array.isArray(sprite?.skeleton?.bones)
+      ? sprite.skeleton.bones
+      : Object.values(sprite?.skeleton?.bones || {});
+    if (!sprite?.skeleton || bones.length < 2) {
+      throw new Error("Live enemy is missing its articulated PNG skeleton");
+    }
+    const clips = [];
+    for (const state of ["move", "jump", "attack", "hit"]) {
+      scene.playEnemyReactionAnimation(enemy, state);
+      clips.push(sprite.getData("rigbyCurrentClip"));
+    }
+    return { boneCount: bones.length, clips };
   });
-  if (!enemyPoseMotion.walking.endsWith("-walk") || !enemyPoseMotion.attacking.endsWith("-attack")) {
-    throw new Error("Enemy did not switch to its supplied walking/attack poses: " + JSON.stringify(enemyPoseMotion));
+  if (enemyRigMotion.boneCount < 2 ||
+      enemyRigMotion.clips.join(",") !== "locomotion,jump,attack,hit") {
+    throw new Error("Enemy PNG rig did not activate its individual animation clips: " + JSON.stringify(enemyRigMotion));
   }
   const idleAnimation = await page.evaluate(() => {
     const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
@@ -838,6 +836,13 @@ try {
       scene.bossDefeated = false;
       scene.spawnBoss();
       if (!scene.bossVisual?.active) throw new Error(`Boss visual failed: ${bossData.style}`);
+      const bossSprite = scene.bossVisual.getData("authoredSprite");
+      if (!bossSprite?.getData("rigbySkeleton") || !bossSprite.skeleton) {
+        throw new Error(`Boss ${bossData.style} did not use its original PNG skeletal rig`);
+      }
+      bossSprite.setData("entranceUntil", 0);
+      bossSprite.setData("hitUntil", 0);
+      bossSprite.setData("phaseUntil", 0);
       const expectedFirstAttack = bossData.style.includes("boxing") ? 2
         : bossData.style.includes("agile") ? 2
         : bossData.style.includes("master") ? 1 : 0;
@@ -853,6 +858,14 @@ try {
       }
       boss.setData("bossTellUntil", 0);
       scene.updateBoss(boss, 16);
+      const bossAnimationState = {
+        clip: bossSprite.getData("rigbyCurrentClip"),
+        visualState: bossSprite.getData("lastVisualState"),
+        attackState: boss.getData("bossAttackState"),
+      };
+      if (bossAnimationState.clip !== "attack" || bossAnimationState.visualState !== "attack-primary") {
+        throw new Error(`Boss ${bossData.style} did not activate its own PNG attack animation: ${JSON.stringify(bossAnimationState)}`);
+      }
       const state = boss.getData("bossAttackState");
       if (expectedFirstAttack === 0 && state !== "slam") {
         throw new Error(`Ground slam failed: ${bossData.style}`);
@@ -1034,22 +1047,25 @@ try {
         configuredEnemyCount: scene.stageConfig.enemyCount,
         enemies: scene.enemies.getChildren().filter((enemy) =>
           enemy.active && !enemy.getData("isBoss") && !enemy.getData("isTimeHunter")
-        ).map((enemy) => ({
-          type: enemy.getData("aiType"),
-          gravity: enemy.body.allowGravity,
-          y: enemy.y,
-          element: enemy.getData("enemyPowerType"),
-          visualElement: enemy.getData("visual")?.getData("elementId"),
-          poseSheet: enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
-          rigbySkeleton: enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
-          animatedVisual: enemy.getData("visual")?.getData("authoredSprite")?.getData("poseSheetSprite") === true ||
-            enemy.getData("visual")?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
-        })),
-        bossPoseSheet: scene.bossVisual?.getData("authoredSprite")?.getData("poseSheetSprite") === true,
-        pngRigFallbacks: ["astral-eclipse-summoner", "frost-temple-breaker"].map((id) => {
-          const rig = scene.cache?.custom?.rigby2d?.get(`enemy-rig-${id}`);
-          return { id, loaded: !!rig?.skeleton, poseStrip: !!scene.enemyPoseTextures?.[id] };
+        ).map((enemy) => {
+          const sprite = enemy.getData("visual")?.getData("authoredSprite");
+          const bones = Array.isArray(sprite?.skeleton?.bones)
+            ? sprite.skeleton.bones : Object.values(sprite?.skeleton?.bones || {});
+          return {
+            type: enemy.getData("aiType"),
+            gravity: enemy.body.allowGravity,
+            y: enemy.y,
+            element: enemy.getData("enemyPowerType"),
+            visualElement: enemy.getData("visual")?.getData("elementId"),
+            rigbySkeleton: sprite?.getData("rigbySkeleton") === true,
+            articulatedBones: bones.length > 1,
+          };
         }),
+        bossRigby: scene.bossVisual?.getData("authoredSprite")?.getData("rigbySkeleton") === true,
+        bossBoneCount: (() => {
+          const bones = scene.bossVisual?.getData("authoredSprite")?.skeleton?.bones;
+          return Array.isArray(bones) ? bones.length : Object.keys(bones || {}).length;
+        })(),
         heroId: scene.selectedHero?.id,
         chances: scene.chances,
         hearts: scene.health,
@@ -1079,20 +1095,16 @@ try {
     if (stageState.bossStage && stageState.enemies.length !== 0) {
       throw new Error(`Boss stage ${nextStage} must not spawn regular enemies`);
     }
-    if (stageState.enemies.some((enemy) => !enemy.animatedVisual) || (stageState.bossStage && !stageState.bossPoseSheet)) {
-      throw new Error(`Stage ${nextStage} did not render active characters from supplied pose art or their original PNG rigs`);
-    }
-    if (nextStage === 41 && stageState.pngRigFallbacks.some((entry) =>
-      !entry.loaded || entry.poseStrip
-    )) {
-      throw new Error("The two enemies without supplied pose strips must use their own PNG-backed rigs: " +
-        JSON.stringify(stageState.pngRigFallbacks));
+    if (stageState.enemies.some((enemy) => !enemy.rigbySkeleton || !enemy.articulatedBones) ||
+        (stageState.bossStage && (!stageState.bossRigby || stageState.bossBoneCount < 2))) {
+      throw new Error(`Stage ${nextStage} did not render all active characters through their articulated PNG rigs`);
     }
     if (stageState.bossStage) {
       await page.waitForFunction(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
         const sprite = scene?.bossVisual?.getData("authoredSprite");
-        return sprite?.getData("poseSheetSprite") && scene.time.now >= (sprite.getData("entranceUntil") || 0);
+        return sprite?.getData("rigbySkeleton") && !!sprite.skeleton &&
+          scene.time.now >= (sprite.getData("entranceUntil") || 0);
       }, undefined, { timeout: 4000 });
       await page.evaluate(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
@@ -1108,14 +1120,21 @@ try {
       await page.waitForFunction(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
         const sprite = scene?.bossVisual?.getData("authoredSprite");
-        return sprite?.getData("poseSheetSprite") && sprite.texture.key.endsWith("-attack");
+        return sprite?.getData("rigbySkeleton") && !!sprite.skeleton &&
+          sprite.getData("rigbyCurrentClip") === "attack";
       }, undefined, { timeout: 3000 });
-      const bossPose = await page.evaluate(() => {
+      const bossRigState = await page.evaluate(() => {
         const scene = window.__ZERO_GAME_TEST__?.scene.getScene("ZeroGameScene");
-        return scene.bossVisual.getData("authoredSprite").texture.key;
+        const sprite = scene.bossVisual.getData("authoredSprite");
+        const bones = Array.isArray(sprite.skeleton?.bones)
+          ? sprite.skeleton.bones : Object.values(sprite.skeleton?.bones || {});
+        return {
+          clip: sprite.getData("rigbyCurrentClip"),
+          bones: bones.length,
+        };
       });
-      if (bossPose !== `boss-pose-${stageState.bossId}-attack`) {
-        throw new Error(`Boss ${stageState.bossId} did not switch to its supplied attack pose: ${bossPose}`);
+      if (bossRigState.clip !== "attack" || bossRigState.bones < 2) {
+        throw new Error(`Boss ${stageState.bossId} did not activate its PNG skeletal attack clip: ${JSON.stringify(bossRigState)}`);
       }
       // The signature check temporarily places the hero beside the boss.
       // Restore a safe, grounded test position before advancing the campaign.
@@ -1237,12 +1256,14 @@ try {
     if (enemies.some((enemy) => {
       const visual = enemy.getData("visual");
       const sprite = visual?.getData("authoredSprite");
-      const hasSuppliedPoseArt = sprite?.getData("poseSheetSprite") === true &&
-        typeof sprite.texture?.key === "string" && sprite.texture.key.startsWith("enemy-pose-");
-      return !visual?.visible || !sprite?.active || !hasSuppliedPoseArt ||
+      const bones = Array.isArray(sprite?.skeleton?.bones)
+        ? sprite.skeleton.bones : Object.values(sprite?.skeleton?.bones || {});
+      const hasOriginalPngRig = sprite?.getData("rigbySkeleton") === true &&
+        !!sprite.skeleton && bones.length > 1;
+      return !visual?.visible || !sprite?.active || !hasOriginalPngRig ||
         visual.getData("approvedArtSprite") !== sprite || !sprite.visible;
     })) {
-      throw new Error("A live stage enemy is missing its visible supplied pose artwork");
+      throw new Error("A live stage enemy is missing its visible articulated original PNG rig");
     }
     enemies.forEach((enemy, index) => enemy.setData("smokeCheckId", index));
     return {
@@ -1356,7 +1377,7 @@ try {
   if (runtimeErrors.length) {
     throw new Error(`Browser runtime errors:\n${runtimeErrors.join("\n")}`);
   }
-  console.log("Browser smoke test passed: token start/continue, hero locomotion, live enemy/boss rigs across all stages, campaign progression, mobile controls, and no uncaught runtime errors.");
+  console.log("Browser smoke test passed: token start/continue, preserved hero locomotion, live enemy/boss PNG skeletal animations across all stages, campaign progression, mobile controls, and no uncaught runtime errors.");
 } finally {
   if (browser) await browser.close();
   if (server.exitCode === null) {

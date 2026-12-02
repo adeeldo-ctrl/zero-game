@@ -1241,3 +1241,13 @@ This follow-up is now part of the active delivery scope and supersedes any older
 - Updated the Chromium smoke coverage to require 30 unique supplied enemy pose mappings, complete pose-state textures, five separate boss pose sets, and both original PNG-backed fallback rigs when region five loads.
 - No hero assets/logic, stages, controls, gameplay rules, particles, or projectiles were changed.
 - **Status:** implementation pushed to a review branch; consolidated CI is pending. No APK was built.
+
+
+### Original PNG skeletal animation runtime — 2026-11-30
+
+- Switched the active 32-enemy roster and all five bosses to their own original PNG-backed Rigby2D skeletal rigs. The runtime no longer substitutes the JPG pose-strip images for the PNG character rigs.
+- Enemy animation selection now uses one controller for idle/ambient idle, locomotion, jump, fall, landing, attack, hit and defeat, with one-shot reaction locks preserved.
+- Bosses use their own PNG-backed rigs for entrance, idle, locomotion, jump/fall/landing, attack, hit, phase-change, signature and defeat states.
+- Updated browser smoke coverage to inspect the active enemy rig pool, all five boss rigs, required animation clips, weighted meshes, live articulated character objects and all 50 campaign stages.
+- Hero assets and logic, stages, controls, particles and projectiles were not changed. No APK was built.
+- **Status:** implementation pushed to a review branch; consolidated CI is pending.
