@@ -165,3 +165,13 @@ The user's latest approved active scope is exactly 32 regular enemy identities a
 - Added Chromium checks for exactly four hero cards, four selection actions, no text-bound collisions within each card, visible matching PNG hero sprites, and no visible legacy rig parts.
 - No hero artwork, movement animations, stage logic, controls, combat, effects or audio were changed.
 - **Status:** merged in PR #11 as `45658fa0e8cf89eec4e94268af9f703ec33b22a8`; PR CI run `46881292111` passed. The subsequent main-branch check exposed a separate score-threshold token timing assumption in the smoke test; PR #12 corrected it and main CI run `46883328879` passed. No APK was built.
+
+
+## Layered soundtrack arrangement follow-up — 2026-12-02
+
+- PR #13 merged into `main` as `88ec6a604c74c9a5a45db9d2bc065f5261e41581`.
+- Replaced the sparse single-note loop with layered melodic lead, chord voicings, bass groove and synthesized percussion. Menu, stage, boss, victory and defeat tracks retain distinct arrangement behavior and existing volume/lifecycle controls.
+- Added deterministic arrangement tests for bar structure, backbeat, boss accents and victory melody.
+- Consolidated PR CI run `46887599855` passed: automated tests, lint, Android configuration validation, 32-enemy/five-boss PNG validation, web build and Chromium campaign smoke test.
+- This is an arrangement improvement, not completion of the entire audio acceptance: synthesized audio is still in use; final original/properly licensed audio assets and distinct SFX identities remain to be addressed. No physical-device audio test is claimed.
+- No APK was built. Continue the remaining delivery scope and do not dispatch the Release APK workflow early.
