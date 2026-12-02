@@ -115,26 +115,39 @@ test("stopping audio clears queued notes and suspends active audio", async () =>
   }
 });
 
-test("music arrangements layer melody, harmony, bass and percussion across the bar", () => {
+test("original arcade score uses a 16-step four-chord groove", () => {
   const opening = getMusicArrangement("stage-1", 0);
+  assert.equal(opening.position, 0);
   assert.equal(opening.chord, true);
   assert.equal(opening.bass, true);
   assert.equal(opening.kick, true);
   assert.equal(opening.melody, true);
 
-  const backbeat = getMusicArrangement("stage-1", 2);
+  const backbeat = getMusicArrangement("stage-1", 4);
   assert.equal(backbeat.snare, true);
-  assert.equal(backbeat.chord, false);
+  assert.equal(backbeat.chord, true);
+  assert.equal(backbeat.kick, false);
 
-  const offbeat = getMusicArrangement("stage-1", 3);
-  assert.equal(offbeat.bass, true);
-  assert.equal(offbeat.hat, true);
+  const syncopation = getMusicArrangement("stage-1", 3);
+  assert.equal(syncopation.bass, true);
+  assert.equal(syncopation.hat, false);
 
-  const bossAccent = getMusicArrangement("boss", 3);
+  const offbeatHat = getMusicArrangement("stage-1", 6);
+  assert.equal(offbeatHat.hat, true);
+
+  const bossAccent = getMusicArrangement("boss", 7);
   assert.equal(bossAccent.accent, true);
+  assert.equal(bossAccent.kick, false);
   assert.equal(bossAccent.snare, false);
+
+  const bossDownbeat = getMusicArrangement("boss", 4);
+  assert.equal(bossDownbeat.kick, true);
+  assert.equal(bossDownbeat.snare, true);
 
   const victory = getMusicArrangement("victory", 7);
   assert.equal(victory.melody, true);
   assert.equal(victory.accent, false);
+
+  assert.equal(getMusicArrangement("stage-1", 16).position, 0);
+  assert.equal(getMusicArrangement("stage-1", 16).chord, true);
 });
