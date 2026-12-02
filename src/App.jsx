@@ -3057,10 +3057,98 @@ class ZeroGameScene extends Phaser.Scene {
     }
   }
 
-  spawnSnowballParticles(x, y, kind = "freeze", count = 12, scale = 1, elementId = this.powerType) {
-    // Legacy snowball call sites now use the same compact, element-aware
-    // renderer, removing the old generic blue star/dot particle cloud.
-    this.spawnElementParticles(x, y, elementId, count, scale, kind);
+  spawnSnowballParticles(x, y, kind = "freeze", count = 12, scale = 1, elementId = "ice", direction = this.facing || 1) {
+    const palette = getElement(elementId || "ice");
+    const edge = palette.edge || 0xffffff;
+    const fill = palette.glow || palette.ball || 0x8beaff;
+    const graphic = this.add.graphics().setPosition(x, y).setDepth(26);
+    const size = Phaser.Math.Clamp(7 * scale, 4, 14);
+    const dir = direction < 0 ? -1 : 1;
+    const shard = (angle, radius, length, width, color) => {
+      const cx = Math.cos(angle) * radius, cy = Math.sin(angle) * radius;
+      const tx = Math.cos(angle), ty = Math.sin(angle);
+      const nx = -ty, ny = tx;
+      graphic.fillStyle(color, 0.96);
+      graphic.fillPoints([
+        { x: cx + tx * length, y: cy + ty * length },
+        { x: cx + nx * width, y: cy + ny * width },
+        { x: cx - tx * length * 0.48, y: cy - ty * length * 0.48 },
+        { x: cx - nx * width, y: cy - ny * width },
+      ], true);
+    };
+
+    if (kind === "freeze") {
+      graphic.lineStyle(Math.max(2, size * 0.24), edge, 0.98);
+      graphic.strokeCircle(0, 0, size * 2.15);
+      for (let arm = 0; arm < 6; arm++) {
+        const angle = arm * Math.PI / 3;
+        const ex = Math.cos(angle) * size * 2.4;
+        const ey = Math.sin(angle) * size * 2.4;
+        graphic.lineBetween(0, 0, ex, ey);
+        graphic.lineBetween(ex, ey, ex - Math.cos(angle - 0.55) * size * 0.65,
+          ey - Math.sin(angle - 0.55) * size * 0.65);
+        graphic.lineBetween(ex, ey, ex - Math.cos(angle + 0.55) * size * 0.65,
+          ey - Math.sin(angle + 0.55) * size * 0.65);
+      }
+      for (let i = 0; i < 6; i++) shard(i * Math.PI / 3 + 0.2, size * 2.8, size * 0.9, size * 0.36, fill);
+    } else if (kind === "kick") {
+      // Forward-cutting ice splinters and speed lines, rather than a generic ring.
+      for (let i = 0; i < 5; i++) {
+        const angle = (i - 2) * 0.24;
+        shard(angle, -dir * size * (0.7 + i * 0.18), size * (1.9 - Math.abs(i - 2) * 0.25),
+          size * 0.34, i % 2 ? edge : fill);
+      }
+      graphic.lineStyle(Math.max(2, size * 0.22), edge, 0.82);
+      for (let i = 0; i < 4; i++) {
+        const yy = (i - 1.5) * size * 0.72;
+        graphic.lineBetween(-dir * size * 2.8, yy, -dir * size * 0.8, yy - size * 0.2);
+      }
+    } else if (kind === "impact") {
+      // Fractured radial chunks and a broken frost ring.
+      for (let i = 0; i < 9; i++) {
+        const angle = i * Math.PI * 2 / 9;
+        shard(angle, size * 1.35, size * (1.15 + (i % 3) * 0.28), size * 0.48, i % 2 ? fill : edge);
+      }
+      graphic.lineStyle(Math.max(2, size * 0.28), edge, 0.92);
+      graphic.beginPath();
+      graphic.arc(0, 0, size * 2.1, -2.7, -0.55, false);
+      graphic.arc(0, 0, size * 2.1, 0.25, 2.25, false);
+      graphic.strokePath();
+      graphic.fillStyle(fill, 0.95);
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 2 / 5;
+        graphic.fillCircle(Math.cos(a) * size * 0.7, Math.sin(a) * size * 0.7, size * 0.28);
+      }
+    } else {
+      // Rolling snow puffs and curved motion streaks.
+      graphic.lineStyle(Math.max(2, size * 0.2), edge, 0.78);
+      for (let i = 0; i < 3; i++) {
+        const offset = (i - 1) * size * 0.65;
+        graphic.beginPath();
+        graphic.arc(-dir * size * 0.45, offset, size * (1.05 + i * 0.14),
+          dir > 0 ? -1.15 : 0.05, dir > 0 ? 1.1 : 2.3, false);
+        graphic.strokePath();
+        graphic.fillStyle(fill, 0.82);
+        graphic.fillCircle(-dir * size * (1.3 + i * 0.25), offset, size * 0.18);
+      }
+    }
+
+    graphic.setData("snowballEffectKind", kind);
+    graphic.setData("snowballElement", palette.id);
+    const travel = kind === "kick" ? size * 3.2 : kind === "trail" ? size * 0.8 : size * 1.35;
+    const duration = kind === "freeze" ? 420 : kind === "impact" ? 310 : kind === "kick" ? 240 : 280;
+    this.tweens.add({
+      targets: graphic,
+      x: x + dir * travel,
+      y: y + (kind === "freeze" ? -size * 0.6 : size * 0.35),
+      alpha: 0,
+      scale: kind === "trail" ? 0.45 : 0.68,
+      angle: kind === "kick" ? dir * 18 : Phaser.Math.Between(-12, 12),
+      duration,
+      ease: "Cubic.easeOut",
+      onComplete: () => graphic.destroy(),
+    });
+    return graphic;
   }
 
   spawnElementParticles(x, y, elementId = this.powerType, count = 12, scale = 1, attackVariant = "default") {
@@ -3267,10 +3355,12 @@ class ZeroGameScene extends Phaser.Scene {
     return ball;
   }
 
-  spawnElementBallEffects(x, y, elementId, kind = "trail", scale = 1) {
-    // Reuse the same batched, low-object-count renderer for kick, trail and impact.
-    const count = kind === "kick" ? 8 : kind === "impact" ? 6 : 3;
-    this.spawnElementParticles(x, y, elementId, count, scale, kind);
+  spawnElementBallEffects(x, y, elementId, kind = "trail", scale = 1, direction = this.facing || 1) {
+    // Element colour remains character-specific; the snowball silhouette and
+    // motion language are unique for freeze, kick, roll trail and impact.
+    const snowKind = kind === "trail" ? "roll" : kind;
+    return this.spawnSnowballParticles(x, y, snowKind, kind === "kick" ? 8 : kind === "impact" ? 9 : 5,
+      scale, elementId, direction);
   }
 
   recordEnemyDefeat(enemy) {
@@ -4839,7 +4929,7 @@ class ZeroGameScene extends Phaser.Scene {
     enemy.setVelocityX(direction * speed);
     ball.setScale(1.45);
     this.tweens.add({ targets: ball, scale: 1.7, duration: 130, yoyo: true });
-    this.spawnElementBallEffects(enemy.x, enemy.y, elementId, "kick", 1.15);
+    this.spawnElementBallEffects(enemy.x, enemy.y, elementId, "kick", 1.15, direction);
     const flash = this.add.circle(enemy.x, enemy.y, 36, palette.glow, 0.8).setStrokeStyle(5, palette.edge).setDepth(20);
     this.tweens.add({ targets: flash, scale: 2.3, alpha: 0, duration: 220, onComplete: () => flash.destroy() });
     this.audio.play("ballRoll");
@@ -4935,7 +5025,7 @@ class ZeroGameScene extends Phaser.Scene {
       enemy.setData("nextSnowTrailAt", now + (trailIntervals[elementId] || 400));
       const trailX = enemy.x - direction * (elementId === "wind" ? 24 : 19);
       const trailY = enemy.y + (elementId === "water" ? 9 : 5);
-      this.spawnElementBallEffects(trailX, trailY, elementId, "trail", elementId === "water" || elementId === "wind" ? 0.9 : 0.7);
+      this.spawnElementBallEffects(trailX, trailY, elementId, "trail", elementId === "water" || elementId === "wind" ? 0.9 : 0.7, direction);
     }
 
     const spinRates = { wind: 2.35, water: 0.16, lightning: 2.7, ice: 0.62, nature: 0.9, earth: 0.72, light: 1.5, shadow: 0.58, plasma: 1.85, fire: 1.35 };
