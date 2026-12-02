@@ -856,6 +856,8 @@ try {
           boss.getData("bossAttackKind") !== expectedFirstAttack) {
         throw new Error(`Boss attack pattern failed: ${bossData.style}`);
       }
+      boss.setData("bossTellUntil", 0);
+      scene.updateBoss(boss, 16);
       const bossAnimationState = {
         clip: bossSprite.getData("rigbyCurrentClip"),
         visualState: bossSprite.getData("lastVisualState"),
@@ -864,8 +866,6 @@ try {
       if (bossAnimationState.clip !== "attack" || bossAnimationState.visualState !== "attack-primary") {
         throw new Error(`Boss ${bossData.style} did not activate its own PNG attack animation: ${JSON.stringify(bossAnimationState)}`);
       }
-      boss.setData("bossTellUntil", 0);
-      scene.updateBoss(boss, 16);
       const state = boss.getData("bossAttackState");
       if (expectedFirstAttack === 0 && state !== "slam") {
         throw new Error(`Ground slam failed: ${bossData.style}`);
