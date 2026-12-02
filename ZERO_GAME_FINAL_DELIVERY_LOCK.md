@@ -175,3 +175,14 @@ The user's latest approved active scope is exactly 32 regular enemy identities a
 - Consolidated PR CI run `46887599855` passed: automated tests, lint, Android configuration validation, 32-enemy/five-boss PNG validation, web build and Chromium campaign smoke test.
 - This is an arrangement improvement, not completion of the entire audio acceptance: synthesized audio is still in use; final original/properly licensed audio assets and distinct SFX identities remain to be addressed. No physical-device audio test is claimed.
 - No APK was built. Continue the remaining delivery scope and do not dispatch the Release APK workflow early.
+
+
+## Original arcade audio follow-up — 2026-12-02 (PR #14)
+
+- PR #14 merged into `main` as `3ba9b751c169f43edd74c9cf3533c61440fd3219`.
+- Expanded the original Web Audio score to a 16-step groove with a four-chord progression, moving bass, syncopated melody, detuned/filtered lead and pad voices, and shaped kick/snare/hat percussion.
+- Added layered impact audio for hit, boss-hit, landing, kick and ball-impact events. Audio stop now clears queued notes and active oscillator/noise sources; resumed tracks restart at a clean phrase downbeat.
+- Updated deterministic arrangement tests. PR CI run `46893549250` passed all checks: automated tests, lint, Android configuration, 32-enemy/five-boss PNG validation, web build, and Chromium campaign smoke.
+- This remains an original synthesized Web Audio implementation, **not** a downloaded/licensed recording pack. The 0-byte placeholder `src/assets/audio/menu.wav` is not a usable music asset. Do not claim external licensed audio has been integrated.
+- The full audio lock is still open: original/properly licensed recorded music sources and the remaining distinct gameplay/boss/UI SFX identities need completion and validation. No physical Android audio test is claimed.
+- No APK was built. Do not start the final release workflow until the full lock is satisfied.
