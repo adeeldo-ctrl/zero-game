@@ -4768,7 +4768,11 @@ class ZeroGameScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(51);
     this.menuObjects.push(shade, title, info, stats, continueButton, menuButton, note);
     if (tokens > 0) {
+      // Explicitly register the Continue text with the scene input plugin.
+      // This keeps the hit target enabled even after the arena physics is paused.
       continueButton.setInteractive({ useHandCursor: true });
+      this.input.enable(continueButton);
+      continueButton.input.enabled = true;
       continueButton.on("pointerdown", () => this.continueCampaign());
     }
     menuButton.on("pointerdown", () => this.returnToMainMenu());
