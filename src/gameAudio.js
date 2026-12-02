@@ -222,6 +222,7 @@ export function createGameAudio() {
       if (generation !== musicGeneration || !musicEnabled || !context) return;
       const bossTrack = activeTrack.startsWith("boss-");
       const stageTrack = activeTrack.startsWith("stage-");
+      const defeat = activeTrack === "defeat";
       const trackIndex = Number(activeTrack.split("-")[1]) || 0;
       const worldIndex = trackIndex;
       const notes = bossTrack ? getBossThemeSequence(worldIndex)
