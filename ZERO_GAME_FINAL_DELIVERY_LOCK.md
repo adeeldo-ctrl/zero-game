@@ -164,4 +164,4 @@ The user's latest approved active scope is exactly 32 regular enemy identities a
 - Removed the separate pulsing decoration above each selected hero preview; the original authored PNG hero is the only character artwork displayed in each card. Legacy rig/look parts remain hidden.
 - Added Chromium checks for exactly four hero cards, four selection actions, no text-bound collisions within each card, visible matching PNG hero sprites, and no visible legacy rig parts.
 - No hero artwork, movement animations, stage logic, controls, combat, effects or audio were changed.
-- **Status:** implementation is on a review branch; consolidated CI is pending. No APK was built.
+- **Status:** merged in PR #11 as `45658fa0e8cf89eec4e94268af9f703ec33b22a8`; PR CI run `46881292111` passed. The subsequent main-branch check exposed a separate score-threshold token timing assumption in the smoke test; PR #12 corrected it and main CI run `46883328879` passed. No APK was built.
