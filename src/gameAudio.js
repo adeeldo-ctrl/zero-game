@@ -452,6 +452,7 @@ export function createGameAudio() {
 
   const stop = () => {
     musicGeneration++;
+    musicIndex = 0;
     for (const timer of pendingTimers) clearTimeout(timer);
     pendingTimers.clear();
     musicTimer = null;
