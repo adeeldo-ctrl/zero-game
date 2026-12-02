@@ -2673,6 +2673,10 @@ class ZeroGameScene extends Phaser.Scene {
         fontSize: "12px", color: "#ffffff", backgroundColor: "#126d7b",
         padding: { x: 14, y: 7 }, fontStyle: "bold"
       }).setOrigin(0.5).setDepth(64).setInteractive({ useHandCursor: true });
+      [card, visual, name, title, description, power, moves, choose].forEach((item) =>
+        item.setData("heroSelectionCard", hero.id)
+      );
+      description.setData("heroSelectionDescription", true);
       this.menuObjects.push(card, visual, name, title, description, power, moves, choose);
       this.tweens.add({ targets: visual, y: 193, angle: index % 2 ? 1 : -1,
         duration: 900 + index * 100, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
