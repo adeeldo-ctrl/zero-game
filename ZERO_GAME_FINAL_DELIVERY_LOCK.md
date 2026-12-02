@@ -156,3 +156,12 @@ The user's latest approved active scope is exactly 32 regular enemy identities a
 - **Token/lives:** locally persisted token balance; one token starts/restores three chances with three hearts per chance; proper Continue screen spends one token; stage clear and each 10,000 score threshold award tokens.
 - **Physical Android testing:** not performed and not claimed.
 - **Final APK:** not yet built. The only remaining action is one signed Android Release APK from the verified source plus this release-only documentation/trigger update. No debug or intermediate APKs.
+
+
+## Hero-selection layout correction — 2026-12-02
+
+- Reworked the four hero-selection cards with separate, fixed text regions, more readable description spacing, and a consistent lower action row.
+- Removed the separate pulsing decoration above each selected hero preview; the original authored PNG hero is the only character artwork displayed in each card. Legacy rig/look parts remain hidden.
+- Added Chromium checks for exactly four hero cards, four selection actions, no text-bound collisions within each card, visible matching PNG hero sprites, and no visible legacy rig parts.
+- No hero artwork, movement animations, stage logic, controls, combat, effects or audio were changed.
+- **Status:** implementation is on a review branch; consolidated CI is pending. No APK was built.
