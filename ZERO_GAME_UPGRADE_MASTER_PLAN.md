@@ -1251,3 +1251,13 @@ This follow-up is now part of the active delivery scope and supersedes any older
 - Updated browser smoke coverage to inspect the active enemy rig pool, all five boss rigs, required animation clips, weighted meshes, live articulated character objects and all 50 campaign stages.
 - Hero assets and logic, stages, controls, particles and projectiles were not changed. No APK was built.
 - **Status:** implementation pushed to a review branch; consolidated CI is pending.
+
+
+### Original PNG skeletal animation and hero-selection follow-up — 2026-12-02
+
+- PR #10 merged as `788028f95d9087dafd904b92424fa94b33c8f9f6`: all 32 enemies and five bosses now render through their own original PNG-backed Rigby2D skeletons. Their runtime states include locomotion, jump/fall/landing, attack, hit and defeat; bosses also use entrance, phase-change, signature and defeat clips.
+- PR #11 merged as `45658fa0e8cf89eec4e94268af9f703ec33b22a8`: hero-selection cards have clearer title/description/power/move spacing, a separate action row, no extra pulsing preview decoration, and only the matching original PNG hero visible.
+- PR #12 merged as `ff167a440a811a2983334b3c26e457595886d30f`: stabilized the Game Over Continue smoke assertion against tokens earned from score thresholds during the browser test.
+- PR #10 consolidated CI run `46879800464` passed. PR #11 consolidated CI run `46881292111` passed. PR #12 consolidated CI run `46882307052` passed. Main-branch consolidated CI for `ff167a440a811a2983334b3c26e457595886d30f`, run `46883328879`, also passed.
+- No APK was built. No physical Android device test is claimed.
+- **Next remaining delivery work:** finish the approved distinct effects/audio acceptance and then perform the one final consolidated verification and signed Android Release APK build. Do not generate interim APKs.
