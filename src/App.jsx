@@ -5547,15 +5547,15 @@ class ZeroGameScene extends Phaser.Scene {
       const jumpProgress = Phaser.Math.Clamp((time - this.jumpStartedAt) / 620, 0, 1);
       const flipAngle = Math.sin(jumpProgress * Math.PI) * 360 * this.jumpFlipDirection;
       const tuck = Math.sin(jumpProgress * Math.PI);
-      visual.setAngle(this.jumpWasMoving ? flipAngle : Math.sin(jumpProgress * Math.PI) * 18);
+      visual.setAngle(0);
       p.legL.rotation = -0.78 + Math.sin(t * 2) * 0.12 - tuck * 0.12;
       p.legR.rotation = 0.78 - Math.sin(t * 2) * 0.12 + tuck * 0.12;
       p.armL.rotation = -1.05 - gait.guard * 0.12;
       p.armR.rotation = 1.05 + gait.guard * 0.12;
       p.handL.y = 15; p.handR.y = 15;
       p.shoeL.y = 38; p.shoeR.y = 38;
-      visual.y = h.y - tuck * 2;
-      visual.setScale(this.facing, 1.04 + tuck * 0.025);
+      visual.y = h.y;
+      visual.setScale(this.facing, 1);
     } else if (moving) {
       visual.setAngle(0);
       const swing = Math.sin(t * gait.cadence);
@@ -5568,7 +5568,7 @@ class ZeroGameScene extends Phaser.Scene {
       p.handR.y = 12 + Math.max(0, -swing) * 3;
       p.shoeL.y = 39 + Math.max(0, swing) * -5;
       p.shoeR.y = 39 + Math.max(0, -swing) * -5;
-      visual.y = h.y - Math.abs(swing) * gait.bounce;
+      visual.y = h.y;
     } else {
       // Individual fighting idle rhythms; no detached or duplicated direction marks.
       const breath = Math.sin(t * (heroId === "mei" ? 0.72 : 0.9));
@@ -5581,7 +5581,7 @@ class ZeroGameScene extends Phaser.Scene {
       p.armR.rotation = gait.guard - breath * 0.045;
       p.shoeL.y = 39;
       p.shoeR.y = 39;
-      visual.y = h.y + breath * 1.5;
+      visual.y = h.y;
     }
 
     if (attacking) {
