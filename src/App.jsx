@@ -6656,6 +6656,10 @@ export default function App() {
         game.scene.pause("ZeroGameScene");
       } else if (game.isRunning) {
         game.scene.resume("ZeroGameScene");
+        // Backgrounding stops the shared audio engine; unlock the active track
+        // again when the WebView returns so menu/stage music resumes cleanly.
+        const resumedScene = game.scene.getScene("ZeroGameScene");
+        resumedScene?.audio?.unlock?.();
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
