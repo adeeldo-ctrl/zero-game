@@ -5544,9 +5544,6 @@ class ZeroGameScene extends Phaser.Scene {
     p.armR.setPosition(23, 1);
 
     if (airborne) {
-      const jumpProgress = Phaser.Math.Clamp((time - this.jumpStartedAt) / 620, 0, 1);
-      const flipAngle = Math.sin(jumpProgress * Math.PI) * 360 * this.jumpFlipDirection;
-      const tuck = Math.sin(jumpProgress * Math.PI);
       visual.setAngle(0);
       p.legL.rotation = -0.78 + Math.sin(t * 2) * 0.12 - tuck * 0.12;
       p.legR.rotation = 0.78 - Math.sin(t * 2) * 0.12 + tuck * 0.12;
