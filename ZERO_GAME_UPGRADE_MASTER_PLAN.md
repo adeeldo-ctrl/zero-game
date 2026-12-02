@@ -1271,3 +1271,13 @@ This follow-up is now part of the active delivery scope and supersedes any older
 - Consolidated CI run `46887599855` passed: automated tests, lint, Android configuration validation, 32-enemy/five-boss PNG validation, web build and Chromium campaign smoke.
 - This improves the existing procedural soundtrack but does not satisfy the full final audio lock yet: synthesized audio remains, and original/properly licensed audio assets plus distinct SFX identities still need completion and validation. No physical Android audio test is claimed.
 - No APK was built. Next work must continue the outstanding audio/effects/boss acceptance without disturbing completed hero art, PNG rigs, gameplay controls or existing particles/projectiles.
+
+
+### Original arcade audio and impact follow-up — 2026-12-02 (PR #14)
+
+- PR #14 merged into `main` as `3ba9b751c169f43edd74c9cf3533c61440fd3219`.
+- `src/gameAudio.js` now uses a 16-step four-chord groove, moving bass, syncopated lead, detuned/filtered lead and pad voices, and shaped synthesized kick/snare/hat percussion.
+- Added synthesized impact layers for hit, boss-hit, landing, kick and ball-impact. Stop/resume cleanup covers queued notes and active oscillator/noise sources, with resumed tracks restarting at a phrase downbeat.
+- Updated deterministic tests for the new arrangement. Consolidated PR CI run `46893549250` passed: automated tests, lint, Android configuration validation, 32-enemy/five-boss PNG validation, web build, and Chromium campaign smoke.
+- This is richer original synthesis, **not** a licensed recorded music pack. The existing `src/assets/audio/menu.wav` is empty (0 bytes); no external audio pack has been downloaded or integrated. No physical Android audio test is claimed.
+- Remaining audio acceptance: source and integrate original/properly licensed recorded music where technically feasible; complete distinct SFX identities for all required gameplay, hero-special, boss, UI and stage events; verify mobile unlock, pause/background/resume, mix balance and transitions. No APK was built.
