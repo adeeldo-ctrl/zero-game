@@ -5545,8 +5545,8 @@ class ZeroGameScene extends Phaser.Scene {
 
     if (airborne) {
       visual.setAngle(0);
-      p.legL.rotation = -0.78 + Math.sin(t * 2) * 0.12 - tuck * 0.12;
-      p.legR.rotation = 0.78 - Math.sin(t * 2) * 0.12 + tuck * 0.12;
+      p.legL.rotation = -0.78 + Math.sin(t * 2) * 0.12;
+      p.legR.rotation = 0.78 - Math.sin(t * 2) * 0.12;
       p.armL.rotation = -1.05 - gait.guard * 0.12;
       p.armR.rotation = 1.05 + gait.guard * 0.12;
       p.handL.y = 15; p.handR.y = 15;
