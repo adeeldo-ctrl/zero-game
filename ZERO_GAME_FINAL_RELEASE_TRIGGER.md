@@ -1,3 +1,6 @@
-Final signed Android Release APK trigger. Source CI passed on 991fa896947cb30825faea0ccb0d40aa8c6654cc.
+Final signed Android Release APK trigger.
 
-PR #4 containing the six Metal Slug-style guns was merged to main. Final release build authorized after consolidated CI run #839 succeeded.
+Current main source: 9860c44eec3fdd4df9172c9201e612f6ae088840.
+Consolidated main-branch CI: run 883 (GitHub Actions run 47089583717) completed successfully.
+
+Build the single signed Android Release APK from this verified main-branch snapshot.
